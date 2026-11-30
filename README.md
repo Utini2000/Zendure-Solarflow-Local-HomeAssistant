@@ -8,7 +8,7 @@ It focuses on maximizing battery lifespan and achieving near-perfect zero‑expo
 ✅ Works with **any powermeter** that measures the total active power consumption in real time (Shelly 3EM, Shelly 3EM Pro, Zendure Smart Meter 3CT,...).
 
 # Key Features
-- **Smart Dual‑Unit Balancing:** Dynamically distributes load between two units based on their State of Charge (SoC) and current solar (PV) input to ensure batteries drain and charge evenly.
+- **Smart Unit Balancing:** Dynamically distributes load between up to three units based on their State of Charge (SoC), current solar (PV) input, temperature,... to ensure batteries drain and charge evenly.
 - **Seasonal Logic:**  Automatically switches between **Summer** (discharge down to 8%) and **Winter** (discharge down to 20%) profiles to protect battery chemistry during cold months.
 - **Comprehensive Battery Protection**
   - **Cold‑Charge Protection:** Throttles charging power when temperatures drop below 10°C
