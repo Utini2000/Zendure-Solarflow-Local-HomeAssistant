@@ -75,8 +75,13 @@ logbook:
 |-------------|--------------|
 | `HUB1_SERIAL_NUMBER` | Serial number of the 1st SolarFlow Hub (e.g., EEA1...) |
 | `BAT1_SERIAL_NUMBER` | Serial number of the battery on the 1st Hub (e.g., CO4...) |
+| `HUB1_IP` | IP of the 1st SolarFlow Hub (e.g., 192.168.1.31..) - set to none if device is not in use |
 | `HUB2_SERIAL_NUMBER` | Serial number of the 2nd SolarFlow Hub — *leave as is if you only have one unit* |
 | `BAT2_SERIAL_NUMBER` | Serial number of the battery on the 2nd Hub — *leave as is if you only have one unit* |
+| `HUB2_IP` | IP of the 2nd SolarFlow Hub (e.g., 192.168.1.32..) - set to none if device is not in use |
+| `HUB3_SERIAL_NUMBER` | Serial number of the 3rd SolarFlow Hub — *leave as is if you only have one unit* |
+| `BAT3_SERIAL_NUMBER` | Serial number of the battery on the 3rd Hub — *leave as is if you only have one unit* |
+| `HUB3_IP` | IP of the 3rd SolarFlow Hub (e.g., 192.168.1.33..) - set to none if device is not in use |
 | `shellypro3em_SHELLY_ID` | Unique ID of the Shelly 3EM (the part following `shellypro3em_` in the entity ID) or any other power meter entity |
 | `notify.YOUR_TELEGRAM_SERVICE` | Name of the notification service (Telegram, mobile app, etc.) |
 
