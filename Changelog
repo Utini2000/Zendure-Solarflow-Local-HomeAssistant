@@ -2557,8 +2557,232 @@
 # - All V214.11 functions remain included. Device topics, periodic deadlines, write budgets, thermal/critical-voltage protection and charge ownership are
 #   retained. No new polling or cross-charge prevention is introduced.
 # - Validation is offline YAML/template and simulated-action testing; actual hardware timing and native SOC reporting still require observation.
-
-
+#
+# Changes V214.13 (2026-11-08):
+# - EFFICIENCY STAGING: moderate demand normally runs on one healthy inverter. Initial thresholds are 650W single-unit keep and 500W / 60s consolidation;
+#   current permitted caps always win. Lead selection considers PV, usable SOC and estimated battery discharge, with sustained qualification/residence.
+# - PV/FAIRNESS: retain two-unit allocation for competing material PV, insufficient storage headroom or Full Priority. Discharge estimates skip stale data
+#   and downtime; they are balancing proxies rather than measured lifetime battery wear.
+# - COMMAND READINESS: ordinary/fast increases prefer an eligible feeding peer while the other responds to a recent command. Pending output remains reserved;
+#   no idle inverter starts solely for this preference. Safety, Full Priority and transfer ownership retain priority.
+# - SAFE CONSOLIDATION: reuse measured lower-before-raise transactions, generations, bounded retries and live MQTT checks. Final permission also evaluates
+#   the live temperature formula, applying the stricter cached/live cap. SOC, voltage, native calibration and exclusion guards remain unchanged.
+# - GREEN LOAD: accounting runs on existing balancer events, at most every 25s. Internal memory/diagnostics are Recorder-excluded; no faster loops or new polls.
+# - Still two configured units. Offline validation does not establish live response or measured energy savings.
+#
+# Changes V215 (2026-11-08):
+# - PHYSICAL HANDOFF: opposing reallocations below the system ceiling also require an owned lower-before-raise transaction when fresh measured import cannot
+#   fund the increase. Pending rises remain reserved; release rechecks physical/meter freshness, generation, caps and headroom at the MQTT boundary.
+# - SECOND-INVERTER START: retain the existing supplier's permitted output and add the required peer share, minimum 30W. A 640W -> 680W demand normally becomes
+#   640+40W instead of 340+340W. Cold starts and later settled balancing retain normal weights.
+# - FAIRNESS/PV: lead rotation qualifies within the 650W keep band; consolidation retains 500W / 60s. Rotation requires 300s qualification and 900s residence.
+#   One unit may cover demand from fresh PV while its peer stores PV safely; use 90% coverage, 20W consolidation margin and 30/20W PV entry/retention.
+# - Normal second-unit PV wake requires 60s persistence. Full/charge-limited storage and Full Priority retain precedence. SOC advantage 10 percentage points,
+#   normalized discharge difference 0.25 cycles and provisional 8s command readiness remain starting values.
+# - No new polling, subscriptions, faster loops or larger write budgets. Existing v13 accounting survives; the permanent three-unit migration contract follows.
+#   Offline validation cannot certify firmware timing or eliminate transient export.
+#
+# DO NOT REMOVE - THREE-UNIT MIGRATION CONTRACT (user requirement)
+# V215 controls TWO units only. Preserve this block and its validation assertion
+# in every later version, including after a third unit is actually implemented.
+# Three-unit STARTING VALUES for the same original SolarFlow 800 Pro:
+# - Per inverter: 800W maximum. Independent configured system ceiling: 1000W.
+#   Adding U3 does NOT authorize raising the system ceiling or multiplying 650W.
+# - Single-inverter keep: 650W; two-to-one return: 500W sustained for 60s.
+#   A third stage must use the SUM OF CURRENT PERMITTED CAPS of the active set,
+#   not a fixed N*650W threshold. Example caps [50,50,800], request 900W needs 3;
+#   [50,50,50], request 140W needs 3; three healthy 800W units at 1000W usually
+#   need only 2. PV harvest/storage constraints may require additional units.
+# - Rotation qualification 300s, lead residence 900s, SOC advantage 10 percentage
+#   points, normalized discharge-throughput difference 0.25 equivalent cycles.
+#   Generalize ranking and retained lead/accounting across ALL eligible units;
+#   normalize by each unit's capacity. Do not assume there is only one peer.
+# - Recent-command preference 8s is provisional, not a measured universal lag.
+#   Physical feedback decides settlement. Initial 8/60/300/900s times are not
+#   multiplied by unit count; validate firmware/report timing on all three.
+# - PV source entry/retention 30/20W, normal wake persistence 60s, conservative
+#   lead PV coverage factor 0.90 (20W extra margin for consolidation), resting
+#   SOC below 95% AND current safe charge cap >= its PV. Check EVERY resting
+#   unit; full/charge-limited PV harvest must not wait for efficiency timers.
+# - Extend EVERY path: U3 topics/secrets, telemetry/freshness, physical ACK and
+#   command generations, charging/manual requests, native calibration ownership,
+#   exclusion, non-delivery handling, SOC/voltage/temperature caps, zero/output
+#   handoffs, down floors, aggregates, budgets, usage and restored memory schema.
+#   Final writers reserve actual AND pending output of ALL other configured
+#   units. An absent/unconfigured U3 must never reserve phantom 800W capacity.
+# - Generalize measured lower-before-raise transactions to a set of peers;
+#   subtract ALL pending increases from fresh measured import. Limit readbacks
+#   never acknowledge physical execution. Test every ordering/permutation,
+#   simultaneous target changes, supersession, stale reports and safety zeros.
+# - Keep MQTT write/config budgets and existing loop cadence. Avoid per-packet
+#   template fan-out, extra polling and Recorder age/diagnostic churn. Retain
+#   all battery/native/exclusion guards and the user's PV/cross-charge choices.
+# These are starting parameters, not universal optimums or full U3 support.
+# END THREE-UNIT MIGRATION CONTRACT
+#
+# Changes V216 (2026-11-08):
+# - READY CAPACITY FIRST: when higher demand starts a second inverter, use an already delivering unit's permitted spare capacity first. A settled 300+0W
+#   -> 900W request may become 800+100W instead of 300+600W, for ordinary and fast increases in either direction.
+# - BOUNDED PREFERENCE: require >=50W useful shift, >=30W second-unit share, fresh post-command physical tracking, normal spacing and sufficient write tokens
+#   including the reduction reserve. Reserve the starting peer's fresh PV at unity, rounded up to 5W and bounded by its permitted cap.
+# - SETTLING: retain the new split while demand is unchanged. Normal slow balancing requires fresh post-command tracking within max(30W, 10%); cross-cycle
+#   correction retains separate timing. No timeout substitutes for physical startup, and safety/export reductions remain available.
+# - GREEN LOAD: one packed advisory template; no added helpers, sensors, polls, subscriptions, timers, faster triggers or larger budgets. A useful second-stage
+#   start may add one initial lead publication. Existing 650/500W staging and 60/300/900s timing remain provisional.
+# - HISTORY: 28 trends cover 1050.7h without overlap. Screening found 51 opportunities; ideal replay found 281 useful starts among 2215 second-stage increases.
+#   These are opportunity counts, not measured startup/energy savings. Still two units; U3 must rank all eligible feeders and reserve every peer/PV/pending rise.
+#
+# Changes V217 (2026-11-08):
+# - MQTT COMMIT OWNERSHIP: start queued final writers independently and wait for completion. Restarting a caller no longer cancels published-command accounting;
+#   last-dispatched power/timestamp commit immediately after publication. Live intent/generation/cap checks, budgets and priority safety-zero remain.
+# - LOW-LOAD CONSOLIDATION: small grid corrections no longer restart the 60s qualification. Require fresh grid within 30W of bias and settled physical output;
+#   real demand/ineligibility bursts invalidate the candidate through the existing cache, with two-slot protection during concurrent commits.
+# - FAIRNESS: 300s qualification / 900s residence govern lead rotation, not stopping an unnecessary second inverter. Retain 650W keep / 500W return and all
+#   SOC, PV, storage, temperature, voltage, Full Priority and native-calibration permissions. No permanent 30W standby share is required.
+# - UNFUNDED HANDOFF: after 10s, withdraw a physically settled lowering whose raise cannot be funded by fresh import. Invalidate its generation, remove only
+#   the unpublished owned raise and clear the transaction; the existing 2s tick replans output. Pending reservations remain conservative.
+# - CONTINUATION/GREEN: one continuation worker at a time, existing retries and a 90s maximum-age backstop. Event-driven writer waits are capped at 15s.
+#   No new sensors, helpers, polls, subscriptions, faster triggers or larger budgets. Two units remain; offline cancellation tests do not certify firmware timing.
+#
+# Changes V218 (2026-11-08):
+# - HANDOFF OWNERSHIP: arm lower-first transfer/recovery timers before lowering either unit. A restarted caller cannot strand a committed reduction; continuation
+#   retries a missing/deferred lower through the serialized writer and releases the raise only after publication and fresh physical import funding.
+# - PLANNED ZERO: preserve the transfer while its intended 0W stop is physically confirmed. Both legs remain owned; new faults, invalid data, export or material
+#   demand changes can preempt. Fast-loop snapshots include ownership/targets, and generation-scoped cleanup cannot clear a newer owner.
+# - ACK RETRIES: reassertions retain the intent generation. Do not restart a dispatcher still arming its transaction or coalesce a lower retry into its unpublished
+#   higher target; physical release owns that leg.
+# - CONSOLIDATION: ordinary SOC redistribution waits while a valid single-unit candidate qualifies. Full Priority, cross-cycle corrections and safety retain
+#   precedence. A committed, physically reduced lower may withdraw its unfunded raise after 10s despite an unrelated busy config writer.
+# - No new helpers, sensors, subscriptions, faster triggers or larger budgets. Retain 650/500W staging, 60/300/900s timing, charging/taper and exclusion/native guards.
+#   Two units remain; the migration contract applies to every future peer. Offline overlap/cancellation tests do not guarantee firmware timing or zero export.
+#
+# Changes V219 (2026-11-09):
+# - HANDOFF FEEDBACK: expected temporary import is bounded by the owner's original raising increment, including unpublished/undelivered phases. A newer meter
+#   sample no longer cancels the transfer merely because lowering feedback arrives later. Export, excess import, changed caps and faults can still preempt.
+# - PHYSICAL COMPLETION: retain ownership after the raise publishes until both legs track their targets and a fresh grid report follows receiving-unit output.
+#   Latch the first matching physical report; require lowering evidence after its publication. Existing retries drive completion without duplicate raises.
+# - SHARED ALLOCATION: move tiny-load <=100W selection into the policy shared by fast control, slow balancing and bookkeeping. Disable an old SOC split anchor
+#   while a valid single-unit candidate qualifies; its own small corrections no longer delay a qualified, physically settled collapse.
+# - SMALL PV: resting batteries may store fresh PV with safe SOC/temperature charge headroom. Initial per-resting-unit values are <=100W to consolidate and
+#   <=150W to retain one inverter, with 60s sustained PV wake. Full/charge-limited storage, larger PV, Full Priority and cross-cycle ownership retain precedence.
+# - FAIRNESS/VISIBILITY: small PV no longer defeats SOC/thermal/usage ranking. Retain 650/500W and 60/300/900s; expose allocation need/caps/reason on Dispatch State.
+#   Reuse existing diagnostics and add one non-recorded transaction timestamp. No added sensors, polls, subscriptions, faster triggers or larger MQTT budgets.
+# - Still two units; retain the migration addendum. Offline meter-before-output and delayed-command tests do not establish live timing or guarantee zero export.
+#
+# DO NOT REMOVE - V219 THREE-UNIT MIGRATION ADDENDUM:
+# - The permanent migration contract below remains authoritative. Still TWO units.
+# - Expected handoff import is the sum of ALL owned initial raising increments,
+#   counted once, retained until coherent physical completion. Physical release
+#   must reserve all peers and in-flight increases; publication is not completion.
+# - Small-PV starting values are per RESTING unit: 100W entry / 150W retention.
+#   Validate storage headroom for every resting battery and compare aggregate
+#   conversion/cycling losses with savings from the number of resting inverters.
+#   Recheck these provisional values with U3; they are not universal optima.
+# - Extend the ONE shared active-set/lead decision, qualification cache and
+#   allocation diagnostic; do not add an independent third-unit balancing loop.
+#
+# Changes V220 (2026-11-09):
+# - TRANSFER MQTT FIX: restore !secret tags on both outputHomePower continuation triggers. Transfers receive real physical MQTT feedback instead of relying
+#   only on the 2s retry timer with permanently false payload-valid flags.
+# - ZERO OWNERSHIP: normal final writers arm zero-delivery holds only for explicit safety zeros. Routine consolidation/handoff stops retain physical down-floor
+#   reservations without false safety_zero_delivery_unverified lockouts, 0W effective caps or repeated balance-anchor invalidation.
+# - TWO-STAGE VOLTAGE CAP: at SoC > soc_off+12 and output/dispatch >350W, a 3.12V <= vmin <3.15V dip first allows 300W battery plus 90% PV, within temperature caps.
+#   Persistent <3.15V at <=350W, or lower SOC, latches the 100W battery stage until fresh >=3.20V / 60s recovery. Existing deeper-voltage protections remain.
+# - BALANCE/GUARD: label voltage_soft_limit_clamp correctly. SOC anchor invalidation requires an actual reversal relative to the stored ordering with >=3% margin,
+#   preventing PV-weighted lower-SOC shares from immediately destroying a valid anchor.
+# - GENTLER STAGING: change single-inverter keep/return from 650/500W to 450/350W across fast control, slow balancing and bookkeeping. Loads above 450W share
+#   both units to reduce voltage sag and thermal stress while retaining single-inverter operation at light loads.
+#
+# Changes V221 (2026-11-11):
+# - LIVE MQTT ZERO RACE: while Auto is ON, a new live_mqtt_zero_start episode requires Last-Dispatched already at 0W for >=15s and no active transfer,
+#   pair/per-unit dispatcher or final wire governor. A zero echo during wire spacing or immediately after publication can no longer clear transfer ownership
+#   before pending metadata commits or supersede a slow-balance consolidation.
+#
+# Changes V222 (2026-11-14):
+# - EMPTY-CELL DRIFT PROTECTION: vmin <=3.10V immediately latches strict PV-only output at any reported SOC across fast control, physical/final guards and
+#   diagnostics. The former 50W battery allowance remains only for 3.10V < vmin <3.12V above soc_off+8, preventing drifted SOC from permitting deeper discharge.
+# - AUTO-CALIBRATION: a <=3.10V stop with SOC >=soc_off+8 queues force_calib for the next 12:00-20:00 window. This request is refined by V223's resting check.
+# - PV-ONLY CLOUD FIX: routine low-sunshine output stops no longer arm safety-zero holds in the physical guard; hard-zero conditions retain priority.
+# - CAP STABILITY: use validated PV evidence instead of a separate 15s raw-PV timeout for voltage derating. Quantize PV-assisted low-SOC/voltage caps to 5W,
+#   avoiding oscillation on slower steady-PV reports and repeated helper updates from 1W solar changes.
+#
+# Changes V223 (2026-11-14):
+# - CONFIRMED SAG/DRIFT: keep immediate <=3.10V PV-only protection, but replace routine instant calibration requests with a 2-minute check after battery draw
+#   falls to <=20W. Qualifying sag is <=3.10V at SOC >=soc_off+15, <=3.08V, or <=3.10V with >=60mV spread above soc_off; resting <3.15V or >=60mV queues calibration.
+# - DEEP-SAG RESERVE: confirmed resting <=3.05V, or <=3.08V outside the calibration window with PV <150W, also requests verified Emergency Reserve.
+#   Immediate critical <=3.00V calibration queueing remains for SOC >=soc_off+8; ordinary load sag/cloudy drift no longer forces an immediate full AC charge.
+# - VGUARD BRIDGE: exclude active maintenance charging from VGuard latching. A VGuard stop at SOC <=emergency-stop or vmin <=3.02V requests Reserve Charging
+#   through the existing verified owner rather than remaining stranded in a discharge stop.
+# - NATIVE TIMER SYNC: a completed firmware calibration with fresh SOC >=99% and vmin >=3.35V updates last-full-charge, recognizing it in the 14-day schedule.
+# - CALIBRATION CONTINUITY: 12:00-20:00 remains the start window; an active calibration may finish after 20:00 instead of leaving output locked overnight.
+# - VOLTAGE-GATED TAPER: permit 800W while vmax <3.38V; 400W at SOC >=99% / vmax >=3.38V; 200W at >=98% / >=3.42V or >=99% / >=3.40V;
+#   100W at >=99% / >=3.45V. Reported 98-99% alone no longer starves a physically underfilled battery of calibration power.
+#
+# Changes V224 (2026-11-15):
+# - FIRMWARE 2.0.6 DELTA-MQTT: support App 3.0.21 / zenSDK report-on-change, retain:false telemetry. Remove 300s expiry from status/BMS sensors, gate BMS power
+#   by active packState and seed per-field freshness from restored valid states at HA startup. Idle 0W/stationary values no longer expire or deadlock recovery.
+# - STATIONARY EVIDENCE: retain valid temperature/status/SOC/voltage and steady power while online; remove temperature expiry ticks and the <=20s cell-voltage
+#   skew gate that blocked calibration completion. Post-command physical, transfer, down-floor and safety-zero timestamps remain strictly enforced.
+# - NATIVE/SMARTMODE: infer normal native status when online and not calibrating, while honoring socStatus=1 immediately. SmartMode double-pulse verification
+#   accepts already-ON firmware that does not echo an unchanged ON value.
+# - Retains per-field MQTT isolation without extra MQTT triggers or template fan-out. No shorter writer spacing or broader physical ACK acceptance is introduced.
+#
+# Changes V226 (2026-11-16):
+# - TEMPLATE FIXES: define since_dispatch before zero_new_episode in both output-ACK automations. Round integrated drift Wh to four decimals and explicitly cast
+#   to float before max comparisons, preventing undefined-variable errors and scientific-notation string/int failures.
+# - HANDOFF FUNDING: add 20W deadband tolerance and clamp the released target to measured import headroom. Small household-load dips during inverter ramp-down
+#   no longer abort lead rotations into repeated 10s dual-0W gaps.
+# - CHARGING/PV STABILITY: align ChargeLimit reconciliation with V223's voltage-gated taper. Below 3.12V, require a 10W upward PV-cap step so tiny solar changes
+#   do not repeatedly trigger low-SOC clamps.
+# - HTTP STATE SYNC: add zendure_u1_ip / zendure_u2_ip secrets and bounded GET /properties/report sync scripts. Seed local MQTT state on staggered boot with
+#   three completeness-checked retries, critical voltage/ACK-timeout events and >15-minute MQTT silence, supporting quiet 2.0.6 telemetry without rapid polling.
+#
+# Changes V227 (2026-11-17):
+# - CONFIGURABLE SYSTEM LIMIT: raise max_output helper maximum and all companion clamps/fallbacks to 1600W. Two 800W units can now use a user-selected
+#   1600W ceiling directly from the helper; the configured system limit remains authoritative.
+# - RESTART PREFERENCES: remove the forced failsafe_watt initial/startup reset and calib_isolation initial:false. HA now restores the user's failsafe power
+#   and calibration isolation choices instead of overwriting them on restart.
+# - RESERVE PV GATE: connect emerg_pv_gate to all six reserve-charge checks, replacing hardcoded 150/200W thresholds.
+# - ENERGY AVAILABILITY: seed restored solar timestamps/reports at startup and relax 180s accounting/measured-power age cutoffs while online. Quiet 0W firmware
+#   2.0.6 units no longer make solar-yield or battery-in/out integration totals unavailable solely because unchanged values were not republished.
+#
+# Changes V228 (2026-11-18):
+# - RESERVE LATCH RETENTION: maintenance interlock or AC input >15W blocks voltage-bypass recovery. Charging voltage cannot prematurely clear vmin_early_stop;
+#   queued calibration also requires SOC >=restart+5 or resting vmin >=3.25V before release, preserving the reserve boost.
+# - MONOTONIC TOP TAPER: at SOC >=98% and vmax >=3.34V, ratchet the active top-charge ceiling downward using the previous published limit. Reconcile
+#   chargeMaxLimit with the session budget so voltage relaxation no longer causes repeated 800W/725W rebounds.
+# - PV-ONLY CLOUD STOPS: routine drops below the 30/40W PV floor use immediate ordinary 0W dispatch, without emergency-zero holds or wire locks, when voltage,
+#   temperature and SOC remain safe. Real hard-zero conditions retain priority.
+# - FRESH-INSTALL SETTINGS: seed all 30 zendure_conf_* helpers when initialization is incomplete or both output limits remain at fresh-install 0W minima.
+#   Includes the 14-day calibration default; numeric helper minima no longer bypass seeding simply because they are valid numbers.
+#
+# Changes V229 (2026-11-27):
+# - COLD SELF-HEATING: allow bounded AC preheat from -15C to 15C with the internal heater active, including -15C to 0C heater wake-up. Apply 200W below 5C
+#   and 300W at 5-9C across charge caps, final writers and charge owners instead of aborting cold sessions into Output mode.
+# - PREHEAT/NOTICES: recognize heater-active or <2C sessions with >=25W grid input and 0W BMS as preheating. Do not count missing charge effects while warming;
+#   clear failure notices only after >=180s verified charging or session start/closure, preventing repeated blocked-charge notifications.
+# - DRIFTED-SOC RESERVE: if starting SOC already exceeds the reserve stop, target min(95, start_SOC+10)% plus vmin >=3.25V. The larger refill avoids tiny
+#   short-lived reserve rescues caused by upward SOC drift.
+# - POST-RESERVE LOCK: successful reserve completion keeps the voltage bypass latched and resets recovery. While force_calib is queued or after reserve rescue,
+#   require resting vmin >=3.28V, or >=100W solar with vmin >=3.25V for 60s, before voltage-stop release.
+# - CALIBRATION COOLDOWN: reserve rescue is independent of force_calib. Automatic calibration queueing respects the configured 14-day full-charge interval;
+#   critical <=3.00V remains immediate. Suspicious-SOC drift also requires battery >=8C or active discharge >30W, filtering cold idle recalculations.
+# - CLOUD/DISCOVERY: include soc_off_stop in routine PV-only cloud handling. Add a retained MQTT discovery patcher for missing number units (% for socSet/minSoc,
+#   W for inverseMaxPower/outputLimit/inputLimit), fixing HA 2027.5 deprecation warnings without republish loops.
+#
+# Changes V230 (2026-11-28):
+# - COLD-BATTERY DISCHARGE CAP: below 0C remains 0W; 0-4.9C allows 150W battery output plus 90% fresh PV; 5-9.9C allows 250W plus 90% fresh PV;
+#   >=10C retains the normal 800W ceiling. PV-assisted cold caps use 5W steps, bounded by 800W and existing stricter protections.
+# - Apply the same cold limits in battery-temperature sensors, final MQTT writers and the fast guard, with matching cold-stop/150W/250W diagnostic labels.
+#   A warm peer can carry peak demand instead of repeatedly pulling a cold battery into voltage sag and balance churn.
+# - CALMER VOLTAGE RELEASE: the voltage_limited_100w latch now requires resting vmin >=3.22V for 300s instead of >=3.20V for 60s. Stage bypass/derating recovery
+#   through the 100W tier rather than jumping directly from 0W to the unrestricted ceiling.
+#
+# Changes V231 (2026-11-30):
+# - Add support for a third SolarFlow 800 device
+# - Split the current big .yaml file into several smaller .yaml files for easier maintining
+#
+#
 # Beta:
 # - Implement binary_sensor.solarflow_pv_curtailment_suspected which is enabled when a surplus of sunlight pv energy that isn't being used is expected:
 #   * Auto mode is ON
