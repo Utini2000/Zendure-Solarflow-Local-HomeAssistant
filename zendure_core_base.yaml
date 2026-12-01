@@ -1,0 +1,3256 @@
+# ==============================================================================
+# ZENDURE SOLARFLOW CONTROL PACKAGE - V233 (MODULAR CORE BASE)
+# ==============================================================================
+# File: packages/zendure/zendure_core_base.yaml
+# Load alongside:
+#   - zendure_core_dispatch.yaml (3-Unit Guard Layer, Transfers, Load-Volatility)
+#   - zendure_core_balance.yaml  (3-Unit Slow Balancer, Full Priority, Cross-Cycle)
+#   - zendure_core_safety.yaml   (Safety, ACK Recovery, Solar Calib Delay, BMS)
+#   - zendure_u1.yaml (+ zendure_u2.yaml / zendure_u3.yaml for installed units)
+# All historical and V231-V233 release notes are maintained in changelog.txt.
+# ==============================================================================
+
+# ==============================================================================
+# 1. KONFIGURATION (Input Helpers)
+# ==============================================================================
+input_boolean:
+  zendure_auto_mode:
+    name: Zendure Automatik Aktiv
+    icon: mdi:robot
+  zendure_balance_effect_pending:
+    name: 'Intern: Slow-Balance physische Wirkung offen'
+    icon: mdi:scale-balance
+    initial: false
+  zendure_balance_anchor_valid:
+    name: 'Intern: Physischer Balance-Anker gueltig'
+    icon: mdi:anchor
+    initial: false
+  zendure_balance_effect_missing:
+    name: 'Status: Slow-Balance Wirkung fehlt'
+    icon: mdi:scale-unbalanced
+    initial: false
+  zendure_balance_telemetry_grace_used:
+    name: 'Intern: Slow-Balance Telemetrie-Nachfrist verwendet'
+    icon: mdi:timer-sand
+    initial: false
+  zendure_runtime_guards_initialized:
+    name: 'Intern: Runtime-Schreibschutz jemals initialisiert'
+    icon: mdi:shield-check
+  zendure_runtime_writers_ready:
+    name: 'Intern: MQTT Writer bereit'
+    icon: mdi:shield-check-outline
+    initial: false
+  zendure_transfer_pending:
+    name: 'Intern: Pending Unit Transfer'
+    icon: mdi:swap-horizontal
+    initial: false
+  zendure_conf_calib_isolation:
+    name: 'Kalibrierung: Andere Unit pausieren'
+    icon: mdi:transmission-tower-off
+  zendure_cross_cycle_rearm_pending:
+    name: 'Intern: Cross-Cycle Rearm ausstehend'
+    icon: mdi:sync-alert
+    initial: false
+  zendure_cross_cycle_rearm_used:
+    name: 'Intern: Cross-Cycle Rearm bereits verwendet'
+    icon: mdi:sync-lock
+    initial: false
+  zendure_cross_cycle_blocked_recheck_used:
+    name: 'Intern: Cross-Cycle Block-Recheck bereits verwendet'
+    icon: mdi:timer-refresh-outline
+    initial: false
+  zendure_slow_export_alarm_sent:
+    name: 'Zendure: slow export alarm sent'
+  zendure_v213_settings_initialized:
+    name: 'Zendure: v213 settings initialized'
+  zendure_physical_guard_requested:
+    name: 'Intern: Physical Output Guard angefordert'
+    initial: false
+  zendure_conf_dynamic_grid_bias:
+    name: 'Zendure: Dynamischer Netz-Puffer (Last-Volatilitaet)'
+    icon: mdi:sine-wave
+  zendure_conf_solar_calib_delay:
+    name: 'Kalibrierung: Solar-Aware AC-Verzoegerung'
+    icon: mdi:weather-sunny-alert
+  zendure_dynamic_control_initialized:
+    name: 'Intern: Dynamische Regelung initialisiert'
+    icon: mdi:check-circle-outline
+timer:
+  zendure_transfer_timeout:
+    name: 'Intern: Unit Transfer Timeout'
+    duration: 00:01:30
+    restore: false
+  zendure_transfer_retry:
+    name: 'Intern: Unit Transfer Writer Retry'
+    duration: 00:00:02
+    restore: false
+  zendure_balance_transaction_timeout:
+    name: 'Intern: Slow-Balance Transaktions-Timeout'
+    duration: 00:02:00
+    restore: false
+  zendure_cross_cycle_owner:
+    name: 'Intern: Cross-Cycle Verteilungseigentuemer'
+    duration: 00:00:15
+    restore: false
+  zendure_cross_cycle_blocked_recheck:
+    name: 'Intern: Cross-Cycle blockierter Erstversuch Recheck'
+    duration: 00:00:15
+    restore: false
+  zendure_output_diagnostic_capture:
+    name: Zendure Output Diagnostic Capture
+    duration: 00:00:45
+    restore: false
+input_text:
+  zendure_last_fault_event:
+    name: 'Zendure: Letztes Fehler-/Safety-Ereignis'
+    max: 255
+  zendure_trim_unit:
+    name: 'Intern: Fast-Regler Trim Unit'
+    initial: u1
+  zendure_pending_balance_trim:
+    name: 'Intern: Pending Slow-Balance Trim Unit'
+    initial: none
+  zendure_balance_transaction_state:
+    name: 'Intern: Slow-Balance Transaktionsstatus'
+    initial: none
+  zendure_balance_effect_diagnostic:
+    name: 'Zendure: Slow-Balance Wirkungsdiagnose'
+    max: 255
+    initial: none
+  zendure_pending_balance_mode:
+    name: 'Intern: Pending Slow-Balance Modus'
+    initial: normal
+  zendure_pending_balance_source:
+    name: 'Intern: Pending Slow-Balance Quelle'
+    initial: none
+  zendure_balance_anchor_mode:
+    name: 'Intern: Balance-Anker Modus'
+    initial: normal
+  zendure_cross_cycle_owner_mode:
+    name: 'Intern: Cross-Cycle Eigentuemer-Modus'
+    initial: normal
+  zendure_cross_cycle_block_reason:
+    name: 'Zendure: Cross-Cycle Korrektur Blockgrund'
+    max: 128
+    initial: none
+  zendure_full_priority_diagnostic:
+    name: 'Zendure: Voll-Prioritaet Diagnose'
+    max: 255
+    initial: inactive
+  zendure_balance_last_result:
+    name: 'Zendure: Letztes Balance-Ergebnis'
+    max: 255
+    initial: none
+  zendure_transfer_lower_unit:
+    name: 'Intern: Transfer Lower Unit'
+    initial: none
+  zendure_season_applied:
+    name: 'Zendure: season applied'
+    max: 16
+  zendure_allocation_memory:
+    name: 'Intern: Allocation memory (energy estimates)'
+    max: 255
+  zendure_allocation_diagnostic:
+    name: 'Zendure: Allocation diagnostic'
+    max: 100
+    icon: mdi:scale-balance
+  zendure_control_quality_state:
+    name: 'Intern: Control Quality Zustand'
+    max: 32
+    initial: Stable
+  zendure_control_quality_metrics:
+    name: 'Intern: Control Quality Metriken'
+    max: 255
+    initial: '{}'
+  zendure_calib_solar_delay_status:
+    name: 'Kalibrierung: Solar-Delay Status'
+    max: 255
+    initial: idle
+  zendure_calib_balance_report_u1:
+    name: 'Kalibrierung U1: Zell-Balance Bericht'
+    max: 255
+    initial: none
+  zendure_calib_balance_report_u2:
+    name: 'Kalibrierung U2: Zell-Balance Bericht'
+    max: 255
+    initial: none
+  zendure_calib_balance_report_u3:
+    name: 'Kalibrierung U3: Zell-Balance Bericht'
+    max: 255
+    initial: none
+input_datetime:
+  zendure_transfer_raise_effect_ts:
+    name: 'Intern: Zendure Transfer Physical Confirmation'
+    has_date: true
+    has_time: true
+  zendure_last_material_grid_change:
+    name: 'Intern: Letzte materielle Netzänderung'
+    has_date: true
+    has_time: true
+    initial: '1970-01-01 00:00:00'
+  zendure_last_balance_dispatch:
+    name: 'Intern: Letzte physisch bestaetigte Slow-Balance'
+    has_date: true
+    has_time: true
+    initial: '1970-01-01 00:00:00'
+  zendure_pending_balance_attempt_ts:
+    name: 'Intern: Slow-Balance Versuch gestartet'
+    has_date: true
+    has_time: true
+    initial: '1970-01-01 00:00:00'
+  zendure_pending_balance_wire_ts:
+    name: 'Intern: Slow-Balance letzter erforderlicher Wire-Publish'
+    has_date: true
+    has_time: true
+    initial: '1970-01-01 00:00:00'
+  zendure_balance_anchor_ts:
+    name: 'Intern: Physischer Balance-Anker Zeit'
+    has_date: true
+    has_time: true
+    initial: '1970-01-01 00:00:00'
+  zendure_last_balance_effect_failure:
+    name: 'Intern: Letzte fehlende Slow-Balance Wirkung'
+    has_date: true
+    has_time: true
+    initial: '1970-01-01 00:00:00'
+  zendure_transfer_started:
+    name: 'Intern: Pending Transfer gestartet'
+    has_date: true
+    has_time: true
+    initial: '1970-01-01 00:00:00'
+  zendure_slow_export_since:
+    name: 'Intern: slow export since'
+    has_date: true
+    has_time: true
+  zendure_slow_export_last_sample:
+    name: 'Intern: slow export last sample'
+    has_date: true
+    has_time: true
+  zendure_grid_boot_ts:
+    name: 'Intern: grid boot ts'
+    has_date: true
+    has_time: true
+  zendure_dynamic_bias_peak_ts:
+    name: 'Intern: Dynamischer Bias letzter Peak'
+    has_date: true
+    has_time: true
+    initial: '1970-01-01 00:00:00'
+  zendure_calib_monitor_started_u1:
+    name: 'Intern: Kalibrierungs-Monitor Start U1'
+    has_date: true
+    has_time: true
+    initial: '1970-01-01 00:00:00'
+  zendure_calib_monitor_started_u2:
+    name: 'Intern: Kalibrierungs-Monitor Start U2'
+    has_date: true
+    has_time: true
+    initial: '1970-01-01 00:00:00'
+  zendure_calib_monitor_started_u3:
+    name: 'Intern: Kalibrierungs-Monitor Start U3'
+    has_date: true
+    has_time: true
+    initial: '1970-01-01 00:00:00'
+  zendure_bms_cutoff_first_flap_u1:
+    name: 'Intern: BMS Early Cut-Off Erstes Flapping U1'
+    has_date: true
+    has_time: true
+    initial: '1970-01-01 00:00:00'
+  zendure_bms_cutoff_first_flap_u2:
+    name: 'Intern: BMS Early Cut-Off Erstes Flapping U2'
+    has_date: true
+    has_time: true
+    initial: '1970-01-01 00:00:00'
+  zendure_bms_cutoff_first_flap_u3:
+    name: 'Intern: BMS Early Cut-Off Erstes Flapping U3'
+    has_date: true
+    has_time: true
+    initial: '1970-01-01 00:00:00'
+input_number:
+  zendure_dispatch_generation:
+    name: 'Intern: Output Dispatch Generation'
+    min: 0
+    max: 999999999
+    step: 1
+    mode: box
+    initial: 0
+  zendure_pending_balance_generation:
+    name: 'Intern: Pending Slow-Balance Generation'
+    min: 0
+    max: 999999999
+    step: 1
+    mode: box
+    initial: 0
+  zendure_pending_balance_target_weight_u1_pct:
+    name: 'Intern: Pending Slow-Balance Zielanteil U1'
+    min: 0
+    max: 100
+    step: 0.1
+    mode: box
+    initial: 50
+  zendure_balance_anchor_weight_u1_pct:
+    name: 'Intern: Physischer Balance-Anker Anteil U1'
+    min: 0
+    max: 100
+    step: 0.1
+    mode: box
+    initial: 50
+  zendure_cross_cycle_owner_weight_u1_pct:
+    name: 'Intern: Cross-Cycle Eigentuemer Anteil U1'
+    min: 0
+    max: 100
+    step: 0.1
+    mode: box
+    initial: 50
+  zendure_balance_success_total:
+    name: 'Diagnose: Slow-Balance Erfolg gesamt'
+    min: 0
+    max: 999999
+    step: 1
+    mode: box
+  zendure_balance_superseded_total:
+    name: 'Diagnose: Slow-Balance ersetzt gesamt'
+    min: 0
+    max: 999999
+    step: 1
+    mode: box
+  zendure_balance_wire_failure_total:
+    name: 'Diagnose: Slow-Balance Wire-Fehler gesamt'
+    min: 0
+    max: 999999
+    step: 1
+    mode: box
+  zendure_balance_physical_failure_total:
+    name: 'Diagnose: Slow-Balance Wirkungsfehler gesamt'
+    min: 0
+    max: 999999
+    step: 1
+    mode: box
+  zendure_balance_no_fresh_sample_total:
+    name: 'Diagnose: Slow-Balance ohne frische Wirkungsmeldung gesamt'
+    min: 0
+    max: 999999
+    step: 1
+    mode: box
+  zendure_balance_effect_failure_count:
+    name: 'Intern: Slow-Balance Wirkungsfehler Folge'
+    min: 0
+    max: 3
+    step: 1
+    mode: box
+    initial: 0
+  zendure_transfer_generation:
+    name: 'Intern: Pending Transfer Generation'
+    min: 0
+    max: 999999999
+    step: 1
+    mode: box
+    initial: 0
+  zendure_conf_max_output_per_unit:
+    name: 'Zendure: Max. Einspeisung pro Unit'
+    min: 0
+    max: 800
+    step: 10
+    unit_of_measurement: W
+    mode: box
+  zendure_conf_max_output:
+    name: 'Zendure: Max. Einspeisung (Gesamt)'
+    min: 0
+    max: 2400
+    step: 10
+    unit_of_measurement: W
+    mode: box
+  zendure_conf_rebalance_min_delta:
+    name: 'Zendure: Basis Unit-Balance Transfer'
+    min: 50
+    max: 300
+    step: 10
+    unit_of_measurement: W
+    mode: box
+  zendure_conf_rebalance_stable_seconds:
+    name: 'Zendure: Balance erst nach stabiler Last'
+    min: 5
+    max: 60
+    step: 5
+    unit_of_measurement: s
+    mode: box
+  zendure_conf_full_priority_release_soc:
+    name: 'Zendure: Voll-Prioritaet Freigabe-SoC'
+    min: 90
+    max: 99
+    step: 1
+    unit_of_measurement: '%'
+    mode: box
+  zendure_conf_full_priority_fallback_share:
+    name: 'Zendure: Voll-Prioritaet Fallback-Anteil'
+    min: 70
+    max: 95
+    step: 5
+    unit_of_measurement: '%'
+    mode: box
+  zendure_conf_full_priority_probe_step:
+    name: 'Zendure: Voll-Prioritaet PV-Probe Schritt'
+    min: 25
+    max: 100
+    step: 5
+    unit_of_measurement: W
+    mode: box
+  zendure_conf_cross_cycle_threshold:
+    name: 'Zendure: Cross-Cycle Schwellwert'
+    min: 20
+    max: 150
+    step: 5
+    unit_of_measurement: W
+    mode: box
+  zendure_conf_full_priority_probe_backoff_min:
+    name: 'Zendure: PV-Probe Backoff nach Cross-Cycle'
+    min: 5
+    max: 60
+    step: 5
+    unit_of_measurement: min
+    mode: box
+  zendure_conf_balance_anchor_max_age_min:
+    name: 'Zendure: Max. Alter Balance-Anker'
+    min: 30
+    max: 240
+    step: 15
+    unit_of_measurement: min
+    mode: box
+  zendure_conf_single_temp_cap:
+    name: 'Zendure: Max. Leistung bei nur einem Temperatursensor'
+    min: 100
+    max: 800
+    step: 50
+    unit_of_measurement: W
+    mode: box
+  zendure_conf_write_bucket_capacity:
+    name: 'Zendure: Output Writer Burst-Tokens'
+    min: 2
+    max: 10
+    step: 1
+    mode: box
+  zendure_conf_write_refill_seconds:
+    name: 'Zendure: Output Writer Token-Nachfuellung'
+    min: 1
+    max: 10
+    step: 0.5
+    unit_of_measurement: s
+    mode: box
+  zendure_conf_write_reserved_reduction_tokens:
+    name: 'Zendure: Reservierte Output-Tokens fuer Abregelung'
+    min: 0
+    max: 2
+    step: 1
+    mode: box
+  zendure_conf_config_bucket_capacity:
+    name: 'Zendure: Config Writer Burst-Tokens'
+    min: 2
+    max: 8
+    step: 1
+    mode: box
+  zendure_conf_config_refill_seconds:
+    name: 'Zendure: Config Writer Token-Nachfuellung'
+    min: 2
+    max: 30
+    step: 1
+    unit_of_measurement: s
+    mode: box
+  zendure_conf_single_temp_charge_cap:
+    name: 'Zendure: Max. AC-Ladung bei nur einem Temperatursensor'
+    min: 0
+    max: 400
+    step: 50
+    unit_of_measurement: W
+    mode: box
+  zendure_conf_transfer_timeout_s:
+    name: 'Zendure: Basis Unit-Transfer Timeout'
+    min: 10
+    max: 90
+    step: 5
+    unit_of_measurement: s
+    mode: box
+  zendure_conf_failsafe_watt:
+    name: 'Zendure: Failsafe Grundlast'
+    min: 0
+    max: 800
+    step: 10
+    unit_of_measurement: W
+    mode: box
+  zendure_conf_grid_bias:
+    name: 'Zendure: Netz-Puffer (Bias)'
+    min: -100
+    max: 100
+    step: 1
+    unit_of_measurement: W
+  zendure_conf_min_change:
+    name: 'Zendure: Min. Änderungsschritt'
+    min: 1
+    max: 50
+    step: 1
+    unit_of_measurement: W
+  zendure_conf_hysteresis:
+    name: 'Zendure: Regel-Hysterese (Deadband)'
+    min: 0
+    max: 50
+    step: 1
+    unit_of_measurement: W
+  zendure_conf_soc_off:
+    name: 'SoC Limit: Batterie-Schutz (PV only)'
+    min: 0
+    max: 30
+    step: 1
+    unit_of_measurement: '%'
+  zendure_conf_soc_bypass:
+    name: 'SoC Limit: Schonmodus (Start)'
+    min: 10
+    max: 90
+    step: 1
+    unit_of_measurement: '%'
+  zendure_conf_soc_emerg_start:
+    name: 'SoC Limit: Start Not-Ladung'
+    min: 0
+    max: 50
+    step: 1
+    unit_of_measurement: '%'
+  zendure_conf_soc_emerg_stop:
+    name: 'SoC Limit: Stopp Not-Ladung'
+    min: 0
+    max: 90
+    step: 1
+    unit_of_measurement: '%'
+  zendure_conf_emerg_pv_gate:
+    name: 'Notladung: PV-Grenze Start-Block'
+    min: 0
+    max: 400
+    step: 5
+    unit_of_measurement: W
+  zendure_conf_calib_days:
+    name: 'Kalibrierung: Intervall'
+    min: 1
+    max: 60
+    step: 1
+    unit_of_measurement: Tage
+  zendure_conf_calib_max_hours:
+    name: 'Kalibrierung: Maximale Gesamtdauer'
+    min: 12
+    max: 72
+    step: 1
+    unit_of_measurement: h
+    mode: box
+  zendure_conf_calib_pv_low:
+    name: 'Kalibrierung: PV->AC Schwellwert (Low)'
+    min: 0
+    max: 300
+    step: 5
+    unit_of_measurement: W
+  zendure_conf_calib_pv_high:
+    name: 'Kalibrierung: AC->PV Schwellwert (High)'
+    min: 0
+    max: 400
+    step: 5
+    unit_of_measurement: W
+  zendure_conf_vguard_set_min_output:
+    name: 'VGuard: Min. Output für Latch-Set'
+    min: 0
+    max: 200
+    step: 5
+    unit_of_measurement: W
+  zendure_conf_slow_export_w:
+    name: 'Zendure: conf slow export w'
+    min: 10
+    max: 80
+    step: 1
+    mode: box
+  zendure_conf_slow_export_seconds:
+    name: 'Zendure: conf slow export seconds'
+    min: 30
+    max: 120
+    step: 1
+    mode: box
+  zendure_conf_slow_export_alarm_seconds:
+    name: 'Zendure: conf slow export alarm seconds'
+    min: 60
+    max: 600
+    step: 1
+    mode: box
+  zendure_conf_slow_export_alarm_wh:
+    name: 'Zendure: conf slow export alarm wh'
+    min: 1
+    max: 50
+    step: 0.1
+    mode: box
+  zendure_slow_export_wh:
+    name: 'Zendure: slow export wh'
+    min: 0
+    max: 1000
+    step: 0.001
+    mode: box
+  zendure_pending_balance_target_weight_u2_pct:
+    name: 'Intern: Pending Slow-Balance Zielanteil U2'
+    min: 0
+    max: 100
+    step: 0.1
+    mode: box
+    initial: 50
+  zendure_balance_anchor_weight_u2_pct:
+    name: 'Intern: Physischer Balance-Anker Anteil U2'
+    min: 0
+    max: 100
+    step: 0.1
+    mode: box
+    initial: 50
+  zendure_cross_cycle_owner_weight_u2_pct:
+    name: 'Intern: Cross-Cycle Eigentuemer Anteil U2'
+    min: 0
+    max: 100
+    step: 0.1
+    mode: box
+    initial: 50
+  zendure_conf_dynamic_bias_max_boost:
+    name: 'Zendure: Max. Dynamischer Bias-Aufschlag'
+    min: 0
+    max: 60
+    step: 5
+    unit_of_measurement: W
+    mode: box
+  zendure_dynamic_bias_boost:
+    name: 'Intern: Aktiver Dynamischer Bias-Aufschlag'
+    min: 0
+    max: 60
+    step: 5
+    unit_of_measurement: W
+    mode: box
+    initial: 0
+  zendure_conf_solar_calib_cutoff_hour:
+    name: 'Kalibrierung: Solar-Delay Spaetester AC-Start (Stunde)'
+    min: 13
+    max: 19
+    step: 1
+    unit_of_measurement: h
+    mode: box
+  zendure_calib_start_spread_u1:
+    name: 'Intern: Zell-Spread Kalibrierungsstart U1'
+    min: 0
+    max: 1
+    step: 0.001
+    unit_of_measurement: V
+    mode: box
+    initial: 0
+  zendure_calib_start_spread_u2:
+    name: 'Intern: Zell-Spread Kalibrierungsstart U2'
+    min: 0
+    max: 1
+    step: 0.001
+    unit_of_measurement: V
+    mode: box
+    initial: 0
+  zendure_calib_start_spread_u3:
+    name: 'Intern: Zell-Spread Kalibrierungsstart U3'
+    min: 0
+    max: 1
+    step: 0.001
+    unit_of_measurement: V
+    mode: box
+    initial: 0
+  zendure_bms_cutoff_flaps_u1:
+    name: 'Intern: BMS Early Cut-Off Flaps U1'
+    min: 0
+    max: 20
+    step: 1
+    mode: box
+    initial: 0
+  zendure_bms_cutoff_flaps_u2:
+    name: 'Intern: BMS Early Cut-Off Flaps U2'
+    min: 0
+    max: 20
+    step: 1
+    mode: box
+    initial: 0
+  zendure_bms_cutoff_flaps_u3:
+    name: 'Intern: BMS Early Cut-Off Flaps U3'
+    min: 0
+    max: 20
+    step: 1
+    mode: box
+    initial: 0
+template:
+  - unique_id: zendure_grid_power_proxy_block
+    variables:
+      source_entity: !secret 'power_meter_total_consumption'
+    triggers:
+      - trigger: state
+        entity_id: !secret 'power_meter_total_consumption'
+        id: source_update
+      - trigger: time_pattern
+        seconds: /10
+        id: freshness_check
+      - trigger: homeassistant
+        event: start
+        id: startup
+      - trigger: state
+        entity_id: input_datetime.zendure_grid_boot_ts
+        id: boot_epoch
+    sensor:
+      - name: Zendure Grid Power
+        unique_id: zendure_grid_power_proxy
+        default_entity_id: sensor.zendure_grid_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        availability: |
+          {% set src = (expand(source_entity) | first | default(none)) %} {% set val = src.state if src is not none else 'unknown' %} {% set reported = as_timestamp(src.last_reported, 0)
+               if src is not none and src.last_reported is defined else 0 %}
+          {% set changed = as_timestamp(src.last_changed, 0) if src is not none else 0 %} {% set seen = [reported, changed] | max %} {{ src is not none
+             and val | upper not in ['UNAVAILABLE','UNKNOWN','NONE']
+             and is_number(val)
+             and seen > 1 and state_attr('input_datetime.zendure_grid_boot_ts','timestamp') | float(0) > 1 and seen >= state_attr('input_datetime.zendure_grid_boot_ts','timestamp') | float(0)
+             and (as_timestamp(now()) - seen) < 30 }}
+        state: |
+          {% set v = states(source_entity) %} {{ v | float(0) if is_number(v) else none }}
+        attributes:
+          source_entity: '{{ source_entity }}'
+          source_last_seen: |
+            {% set src = (expand(source_entity) | first | default(none)) %} {% set reported = as_timestamp(src.last_reported, 0)
+                 if src is not none and src.last_reported is defined else 0 %}
+            {% set changed = as_timestamp(src.last_changed, 0) if src is not none else 0 %} {{ [reported, changed] | max }}
+          source_fresh: |
+            {% set src = (expand(source_entity) | first | default(none)) %} {% set val = src.state if src is not none else 'unknown' %} {% set reported = as_timestamp(src.last_reported, 0)
+                 if src is not none and src.last_reported is defined else 0 %}
+            {% set changed = as_timestamp(src.last_changed, 0) if src is not none else 0 %} {% set seen = [reported, changed] | max %} {{ src is not none and is_number(val) and seen > 1 and state_attr('input_datetime.zendure_grid_boot_ts','timestamp') | float(0) > 1 and seen >= state_attr('input_datetime.zendure_grid_boot_ts','timestamp') | float(0)
+               and (as_timestamp(now()) - seen) < 30 }}
+  - sensor:
+      - name: Zendure Dispatch State
+        unique_id: zendure_dispatch_state
+        default_entity_id: sensor.zendure_dispatch_state
+        icon: mdi:state-machine
+        state: |-
+          {% if is_state('input_boolean.zendure_transfer_pending','on') %}
+            transfer_{{ states('input_text.zendure_transfer_lower_unit') | lower }}
+          {% elif (state_attr('input_datetime.zendure_output_pending_since_u1','timestamp') | float(0)) > 1
+                 or (state_attr('input_datetime.zendure_output_pending_since_u2','timestamp') | float(0)) > 1
+                 or (state_attr('input_datetime.zendure_output_pending_since_u3','timestamp') | float(0)) > 1 %}
+            ack_pending
+          {% else %}idle{% endif %}
+        attributes:
+          generation: '{{ states(''input_number.zendure_dispatch_generation'') | int(0) }}'
+          desired_u1: '{{ states(''input_number.zendure_last_sent_1'') | int(0) }}'
+          desired_u2: '{{ states(''input_number.zendure_last_sent_2'') | int(0) }}'
+          desired_u3: '{{ states(''input_number.zendure_last_sent_3'') | int(0) }}'
+          dispatched_u1: '{{ states(''input_number.zendure_last_dispatched_1'') | int(0) }}'
+          dispatched_u2: '{{ states(''input_number.zendure_last_dispatched_2'') | int(0) }}'
+          dispatched_u3: '{{ states(''input_number.zendure_last_dispatched_3'') | int(0) }}'
+          confirmed_u1: '{{ states(''input_number.zendure_confirmed_output_1'') | int(0) }}'
+          confirmed_u2: '{{ states(''input_number.zendure_confirmed_output_2'') | int(0) }}'
+          confirmed_u3: '{{ states(''input_number.zendure_confirmed_output_3'') | int(0) }}'
+          pending_u1: '{{ (state_attr(''input_datetime.zendure_output_pending_since_u1'',''timestamp'') | float(0)) > 1 }}'
+          pending_u2: '{{ (state_attr(''input_datetime.zendure_output_pending_since_u2'',''timestamp'') | float(0)) > 1 }}'
+          pending_u3: '{{ (state_attr(''input_datetime.zendure_output_pending_since_u3'',''timestamp'') | float(0)) > 1 }}'
+          transfer_generation: '{{ states(''input_number.zendure_transfer_generation'') | int(0) }}'
+          transfer_lower_unit: '{{ states(''input_text.zendure_transfer_lower_unit'') }}'
+          transfer_target_u1: '{{ states(''input_number.zendure_transfer_target_u1'') | int(0) }}'
+          transfer_target_u2: '{{ states(''input_number.zendure_transfer_target_u2'') | int(0) }}'
+          transfer_target_u3: '{{ states(''input_number.zendure_transfer_target_u3'') | int(0) }}'
+          write_budget_u1: '{% set cap = states(''input_number.zendure_conf_write_bucket_capacity'') | float(5) %} {% set refill = [states(''input_number.zendure_conf_write_refill_seconds'')
+            | float(4), 0.5] | max %} {% set stored = states(''input_number.zendure_write_tokens_u1'') | float(cap) %} {% set ts = (state_attr(''input_datetime.zendure_write_budget_ts_u1'',''timestamp'')
+            | float(0)) %} {{ [cap, stored + ([as_timestamp(now()) - ts, 0] | max) / refill] | min | round(2) }}'
+          write_budget_u2: '{% set cap = states(''input_number.zendure_conf_write_bucket_capacity'') | float(5) %} {% set refill = [states(''input_number.zendure_conf_write_refill_seconds'')
+            | float(4), 0.5] | max %} {% set stored = states(''input_number.zendure_write_tokens_u2'') | float(cap) %} {% set ts = (state_attr(''input_datetime.zendure_write_budget_ts_u2'',''timestamp'')
+            | float(0)) %} {{ [cap, stored + ([as_timestamp(now()) - ts, 0] | max) / refill] | min | round(2) }}'
+          write_budget_u3: '{% set cap = states(''input_number.zendure_conf_write_bucket_capacity'') | float(5) %} {% set refill = [states(''input_number.zendure_conf_write_refill_seconds'')
+            | float(4), 0.5] | max %} {% set stored = states(''input_number.zendure_write_tokens_u3'') | float(cap) %} {% set ts = (state_attr(''input_datetime.zendure_write_budget_ts_u3'',''timestamp'')
+            | float(0)) %} {{ [cap, stored + ([as_timestamp(now()) - ts, 0] | max) / refill] | min | round(2) }}'
+          last_publish_u1: '{{ states(''input_text.zendure_last_output_publish_u1'') }}'
+          last_publish_u2: '{{ states(''input_text.zendure_last_output_publish_u2'') }}'
+          last_publish_u3: '{{ states(''input_text.zendure_last_output_publish_u3'') }}'
+          allocation_decision: '{{ states(''input_text.zendure_allocation_diagnostic'') }}'
+      - name: Zendure Effective Grid Bias
+        unique_id: zendure_effective_grid_bias
+        default_entity_id: sensor.zendure_effective_grid_bias
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        icon: mdi:sine-wave
+        state: |-
+          {% set base = states('input_number.zendure_conf_grid_bias') | float(10) %}
+          {% set dyn = is_state('input_boolean.zendure_conf_dynamic_grid_bias','on') %}
+          {% set max_b = states('input_number.zendure_conf_dynamic_bias_max_boost') | float(25) %}
+          {% set boost = [[states('input_number.zendure_dynamic_bias_boost') | float(0), 0] | max, max_b] | min if dyn else 0 %}
+          {{ (base + boost) | round(0) }}
+        attributes:
+          base_bias_w: '{{ states(''input_number.zendure_conf_grid_bias'') | float(10) | round(0) }}'
+          dynamic_enabled: '{{ is_state(''input_boolean.zendure_conf_dynamic_grid_bias'',''on'') }}'
+          dynamic_boost_w: |-
+            {% set max_b = states('input_number.zendure_conf_dynamic_bias_max_boost') | float(25) %}
+            {{ [[states('input_number.zendure_dynamic_bias_boost') | float(0), 0] | max, max_b] | min | round(0) if is_state('input_boolean.zendure_conf_dynamic_grid_bias','on') else 0 }}
+          house_load_stddev_60s_w: '{{ states(''sensor.solarflow_house_load_stddev_60s'') | float(0) | round(1) }}'
+          effective_hysteresis_w: |-
+            {% set base_h = states('input_number.zendure_conf_hysteresis') | float(10) %}
+            {% set dyn = is_state('input_boolean.zendure_conf_dynamic_grid_bias','on') %}
+            {% set max_b = [states('input_number.zendure_conf_dynamic_bias_max_boost') | float(25), 5] | max %}
+            {% set boost = [[states('input_number.zendure_dynamic_bias_boost') | float(0), 0] | max, max_b] | min if dyn else 0 %}
+            {% set add_h = [5, ((boost * 5.0 / max_b) | int(0))] | min if boost > 0 else 0 %}
+            {{ (base_h + add_h) | round(0) }}
+          effective_min_change_w: |-
+            {% set base_m = states('input_number.zendure_conf_min_change') | float(8) %}
+            {% set dyn = is_state('input_boolean.zendure_conf_dynamic_grid_bias','on') %}
+            {% set max_b = [states('input_number.zendure_conf_dynamic_bias_max_boost') | float(25), 5] | max %}
+            {% set boost = [[states('input_number.zendure_dynamic_bias_boost') | float(0), 0] | max, max_b] | min if dyn else 0 %}
+            {% set add_m = [4, ((boost * 4.0 / max_b) | int(0))] | min if boost > 0 else 0 %}
+            {{ (base_m + add_m) | round(0) }}
+      - name: Zendure Control Quality
+        unique_id: zendure_control_quality
+        default_entity_id: sensor.zendure_control_quality
+        icon: mdi:heart-pulse
+        state: '{{ states(''input_text.zendure_control_quality_state'') if states(''input_text.zendure_control_quality_state'') not in [''unknown'',''unavailable'',''''] else ''Stable'' }}'
+        attributes:
+          flips_3m: |-
+            {% set m = states('input_text.zendure_control_quality_metrics') | from_json({}) %}
+            {{ m.get('flips', 0) if m is mapping else 0 }}
+          sustained_error_s: |-
+            {% set m = states('input_text.zendure_control_quality_metrics') | from_json({}) %}
+            {{ (m.get('slug', 0) * 10) if m is mapping else 0 }}
+          grid_error_w: |-
+            {% set m = states('input_text.zendure_control_quality_metrics') | from_json({}) %}
+            {{ m.get('err', 0) if m is mapping else 0 }}
+          spare_capacity_w: |-
+            {% set m = states('input_text.zendure_control_quality_metrics') | from_json({}) %}
+            {{ m.get('spare', 0) if m is mapping else 0 }}
+          window_trace: |-
+            {% set m = states('input_text.zendure_control_quality_metrics') | from_json({}) %}
+            {{ m.get('h', '') if m is mapping else '' }}
+  - binary_sensor:
+      - name: SolarFlow Persistent Export Guard
+        unique_id: solarflow_persistent_export_guard
+        default_entity_id: binary_sensor.solarflow_persistent_export_guard
+        device_class: problem
+        state: |
+          {{ is_number(states('sensor.zendure_grid_power')) and states('sensor.zendure_grid_power') | float(0) < -80 }}
+        delay_on: 00:00:03
+        delay_off: 00:00:02
+      - name: SolarFlow Persistent Import Guard
+        unique_id: solarflow_persistent_import_guard
+        default_entity_id: binary_sensor.solarflow_persistent_import_guard
+        device_class: problem
+        state: |
+          {% set bias = states('sensor.zendure_effective_grid_bias') | float(states('input_number.zendure_conf_grid_bias') | float(10)) %} {{ is_number(states('sensor.zendure_grid_power'))
+             and states('sensor.zendure_grid_power') | float(0) > bias + 150 }}
+        delay_on: 00:00:03
+        delay_off: 00:00:02
+      - name: SolarFlow System Limit At Risk
+        unique_id: solarflow_system_limit_at_risk
+        default_entity_id: binary_sensor.solarflow_system_limit_at_risk
+        device_class: problem
+        state: |
+          {% set now_ts = as_timestamp(now()) %} {% set unit_limit = [[states('input_number.zendure_conf_max_output_per_unit') | int(800), 0] | max, 800] | min %} {% set configured = [[states('input_number.zendure_conf_max_output') | int(1600), 0] | max, 2400] | min %} {% set system_limit = [configured, unit_limit * 3] | min %} {% set p1_ts = as_timestamp(state_attr('sensor.solarflow_1_mqtt_freshness_output_power','output_power_ts'), 0) %} {% set p2_ts = as_timestamp(state_attr('sensor.solarflow_2_mqtt_freshness_output_power','output_power_ts'), 0) %} {% set p3_ts = as_timestamp(state_attr('sensor.solarflow_3_mqtt_freshness_output_power','output_power_ts'), 0) %} {% set l1_ts = as_timestamp(state_attr('sensor.solarflow_1_mqtt_freshness_output_limit','output_limit_ts'), 0) %} {% set l2_ts = as_timestamp(state_attr('sensor.solarflow_2_mqtt_freshness_output_limit','output_limit_ts'), 0) %} {% set l3_ts = as_timestamp(state_attr('sensor.solarflow_3_mqtt_freshness_output_limit','output_limit_ts'), 0) %} {% set p1 = states('sensor.solarflow_1_output_power') | int(0)
+                       if p1_ts > 1 and now_ts - p1_ts < 12 and is_number(states('sensor.solarflow_1_output_power')) else 0 %}
+          {% set p2 = states('sensor.solarflow_2_output_power') | int(0)
+                       if p2_ts > 1 and now_ts - p2_ts < 12 and is_number(states('sensor.solarflow_2_output_power')) else 0 %}
+          {% set p3 = states('sensor.solarflow_3_output_power') | int(0)
+                       if p3_ts > 1 and now_ts - p3_ts < 12 and is_number(states('sensor.solarflow_3_output_power')) else 0 %}
+          {% set c1 = states('input_number.zendure_confirmed_output_1') | int(0)
+                       if l1_ts > 1 and now_ts - l1_ts < 30 else 0 %}
+          {% set c2 = states('input_number.zendure_confirmed_output_2') | int(0)
+                       if l2_ts > 1 and now_ts - l2_ts < 30 else 0 %}
+          {% set c3 = states('input_number.zendure_confirmed_output_3') | int(0)
+                       if l3_ts > 1 and now_ts - l3_ts < 30 else 0 %}
+          {% set r1 = [states('input_number.zendure_unconfirmed_down_floor_u1') | int(0),
+                         states('input_number.zendure_last_dispatched_1') | int(0), c1, p1, 0] | max %}
+          {% set r2 = [states('input_number.zendure_unconfirmed_down_floor_u2') | int(0),
+                         states('input_number.zendure_last_dispatched_2') | int(0), c2, p2, 0] | max %}
+          {% set r3 = [states('input_number.zendure_unconfirmed_down_floor_u3') | int(0),
+                         states('input_number.zendure_last_dispatched_3') | int(0), c3, p3, 0] | max %}
+          {{ (r1 + r2 + r3) > system_limit }}
+        attributes:
+          reserved_u1: |-
+            {% set now_ts = as_timestamp(now()) %} {% set p_ts = as_timestamp(state_attr('sensor.solarflow_1_mqtt_freshness_output_power','output_power_ts'), 0) %} {% set l_ts = as_timestamp(state_attr('sensor.solarflow_1_mqtt_freshness_output_limit','output_limit_ts'), 0) %} {% set p = states('sensor.solarflow_1_output_power') | int(0)
+                         if p_ts > 1 and now_ts - p_ts < 12 and is_number(states('sensor.solarflow_1_output_power')) else 0 %}
+            {% set c = states('input_number.zendure_confirmed_output_1') | int(0)
+                         if l_ts > 1 and now_ts - l_ts < 30 else 0 %}
+            {{ [states('input_number.zendure_unconfirmed_down_floor_u1') | int(0),
+                states('input_number.zendure_last_dispatched_1') | int(0), c, p, 0] | max }}
+          reserved_u2: |-
+            {% set now_ts = as_timestamp(now()) %} {% set p_ts = as_timestamp(state_attr('sensor.solarflow_2_mqtt_freshness_output_power','output_power_ts'), 0) %} {% set l_ts = as_timestamp(state_attr('sensor.solarflow_2_mqtt_freshness_output_limit','output_limit_ts'), 0) %} {% set p = states('sensor.solarflow_2_output_power') | int(0)
+                         if p_ts > 1 and now_ts - p_ts < 12 and is_number(states('sensor.solarflow_2_output_power')) else 0 %}
+            {% set c = states('input_number.zendure_confirmed_output_2') | int(0)
+                         if l_ts > 1 and now_ts - l_ts < 30 else 0 %}
+            {{ [states('input_number.zendure_unconfirmed_down_floor_u2') | int(0),
+                states('input_number.zendure_last_dispatched_2') | int(0), c, p, 0] | max }}
+          floor_u1: '{{ states(''input_number.zendure_unconfirmed_down_floor_u1'') | int(0) }}'
+          floor_u2: '{{ states(''input_number.zendure_unconfirmed_down_floor_u2'') | int(0) }}'
+          floor_u3: '{{ states(''input_number.zendure_unconfirmed_down_floor_u3'') | int(0) }}'
+          floor_target_u1: '{{ states(''input_number.zendure_down_floor_target_u1'') | int(0) }}'
+          floor_target_u2: '{{ states(''input_number.zendure_down_floor_target_u2'') | int(0) }}'
+          floor_target_u3: '{{ states(''input_number.zendure_down_floor_target_u3'') | int(0) }}'
+          configured_system_limit: '{% set unit_limit = [[states(''input_number.zendure_conf_max_output_per_unit'') | int(800), 0] | max, 800] | min %} {% set configured
+            = [[states(''input_number.zendure_conf_max_output'') | int(1600), 0] | max, 2400] | min %} {{ [configured, unit_limit * 3] | min }}'
+      - name: SolarFlow Balance Physical Effect Missing
+        unique_id: solarflow_balance_effect_missing
+        default_entity_id: binary_sensor.solarflow_balance_effect_missing
+        device_class: problem
+        state: '{{ is_state(''input_boolean.zendure_balance_effect_missing'',''on'') }}'
+        attributes:
+          transaction_state: '{{ states(''input_text.zendure_balance_transaction_state'') }}'
+          pending_generation: '{{ states(''input_number.zendure_pending_balance_generation'') | int(0) }}'
+          target_u1: '{{ states(''input_number.zendure_pending_balance_target_u1'') | int(0) }}'
+          target_u2: '{{ states(''input_number.zendure_pending_balance_target_u2'') | int(0) }}'
+          target_u3: '{{ states(''input_number.zendure_pending_balance_target_u3'') | int(0) }}'
+          actual_u1: '{{ states(''sensor.solarflow_1_output_power'') }}'
+          actual_u2: '{{ states(''sensor.solarflow_2_output_power'') }}'
+          actual_u3: '{{ states(''sensor.solarflow_3_output_power'') }}'
+          failure_count: '{{ states(''input_number.zendure_balance_effect_failure_count'') | int(0) }}'
+          last_failure: '{{ states(''input_datetime.zendure_last_balance_effect_failure'') }}'
+          diagnostic: '{{ states(''input_text.zendure_balance_effect_diagnostic'') }}'
+          anchor_valid: '{{ is_state(''input_boolean.zendure_balance_anchor_valid'',''on'') }}'
+          anchor_u1_percent: '{{ states(''input_number.zendure_balance_anchor_weight_u1_pct'') | float(50) }}'
+  - triggers:
+      - trigger: state
+        id: eta_inputs_changed
+        entity_id:
+          - sensor.solarflow_1_battery_level
+          - sensor.solarflow_2_battery_level
+          - sensor.solarflow_3_battery_level
+          - sensor.solarflow_1_cell_min_vol
+          - sensor.solarflow_2_cell_min_vol
+          - sensor.solarflow_3_cell_min_vol
+          - input_boolean.zendure_bypass_u1
+          - input_boolean.zendure_bypass_u2
+          - input_boolean.zendure_bypass_u3
+          - input_boolean.zendure_emergency_u1
+          - input_boolean.zendure_emergency_u2
+          - input_boolean.zendure_emergency_u3
+          - input_boolean.zendure_vguard_u1
+          - input_boolean.zendure_vguard_u2
+          - input_boolean.zendure_vguard_u3
+          - input_boolean.zendure_calib_mode_u1
+          - input_boolean.zendure_calib_mode_u2
+          - input_boolean.zendure_calib_mode_u3
+          - input_boolean.zendure_calib_discharge_u1
+          - input_boolean.zendure_calib_discharge_u2
+          - input_boolean.zendure_calib_discharge_u3
+          - input_boolean.zendure_batt_temp_cooldown_u1
+          - input_boolean.zendure_batt_temp_cooldown_u2
+          - input_boolean.zendure_batt_temp_cooldown_u3
+          - input_boolean.zendure_hub_temp_cooldown_u1
+          - input_boolean.zendure_hub_temp_cooldown_u2
+          - input_boolean.zendure_hub_temp_cooldown_u3
+          - sensor.solarflow_1_battery_temp_control
+          - sensor.solarflow_2_battery_temp_control
+          - sensor.solarflow_3_battery_temp_control
+          - sensor.solarflow_1_hub_temp_control
+          - sensor.solarflow_2_hub_temp_control
+          - sensor.solarflow_3_hub_temp_control
+          - input_number.zendure_conf_soc_off
+          - input_number.zendure_conf_soc_bypass
+          - input_number.zendure_conf_u1_capacity_wh
+          - input_number.zendure_conf_u2_capacity_wh
+          - input_number.zendure_conf_u3_capacity_wh
+          - sensor.power_consumption
+          - sensor.solarflow_house_load_mean_15m
+          - sensor.solarflow_system_total_output
+          - sensor.solarflow_system_total_discharge_power_v24
+          - sensor.solarflow_discharge_mean_60s
+          - sensor.solarflow_discharge_mean_15m
+          - sensor.zendure_grid_power
+      - trigger: time_pattern
+        id: eta_tick
+        minutes: /1
+    conditions:
+      - condition: template
+        value_template: |
+          {{ has_value('sensor.solarflow_1_battery_level') or has_value('sensor.solarflow_2_battery_level') or has_value('sensor.solarflow_3_battery_level') }}
+    sensor:
+      - name: SolarFlow Remaining Time (5m Avg)
+        unique_id: solarflow_remaining_time_5m_avg_h
+        default_entity_id: sensor.solarflow_remaining_time_5m_avg
+        unit_of_measurement: h
+        icon: mdi:timer-sand
+        state: |
+          {% set stop_soc = states('input_number.zendure_conf_soc_off') | float(20) %}
+          {% set ns = namespace(wh=0.0) %}
+          {% for u in [1,2,3] %}
+            {% set cu = states('input_number.zendure_conf_u' ~ u ~ '_capacity_wh') | float(1920) %}
+            {% set socu = states('sensor.solarflow_' ~ u ~ '_battery_level') | float(-1) %}
+            {% set vu = states('sensor.solarflow_' ~ u ~ '_cell_min_vol') | float(99) %}
+            {% set bt = states('sensor.solarflow_' ~ u ~ '_battery_temp_control') | float(999) %}
+            {% set ht = states('sensor.solarflow_' ~ u ~ '_hub_temp_control') | float(999) %}
+            {% set on_u = states('sensor.solarflow_' ~ u ~ '_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] and is_state('input_boolean.zendure_unit_disabled_u' ~ u,'off') %}
+            {% set blk = not on_u or socu < 0 or is_state('input_boolean.zendure_bypass_u' ~ u,'on') or is_state('input_boolean.zendure_emergency_u' ~ u,'on') or is_state('input_boolean.zendure_vguard_u' ~ u,'on') or is_state('input_boolean.zendure_calib_mode_u' ~ u,'on') or is_state('input_boolean.zendure_calib_discharge_u' ~ u,'on') or is_state('input_boolean.zendure_batt_temp_cooldown_u' ~ u,'on') or is_state('input_boolean.zendure_hub_temp_cooldown_u' ~ u,'on') or (bt < 200 and bt >= 55) or (ht < 200 and ht >= 65) or socu <= stop_soc or vu <= 3.10 or (vu < 3.12 and socu <= stop_soc + 8) %}
+            {% if not blk %}{% set ns.wh = ns.wh + cu * ([socu - stop_soc, 0] | max) / 100 %}{% endif %}
+          {% endfor %}
+          {% set remaining_output_wh = [ns.wh, 0] | max %}
+          {% set load_avg_state = states('sensor.solarflow_house_load_mean_15m') %} {% set load_now_state = states('sensor.power_consumption') %} {% if is_number(load_avg_state) and load_avg_state | float(0) > 20 %}
+            {% set house_w = load_avg_state | float(0) %}
+          {% elif is_number(load_now_state) %}
+            {% set house_w = load_now_state | float(0) %}
+          {% else %}
+            {% set meter = 'sensor.zendure_grid_power' %}
+            {% set grid_w = states(meter) | float(0) %}
+            {% set output_w = states('sensor.solarflow_system_total_output') | float(0) %}
+            {% set house_w = [output_w + grid_w, 0] | max %}
+          {% endif %}
+          {% set dis15_state = states('sensor.solarflow_discharge_mean_15m') %} {% set dis60_state = states('sensor.solarflow_discharge_mean_60s') %} {% set dis_now = states('sensor.solarflow_system_total_discharge_power_v24') | float(0) %} {% set dis15 = dis15_state | float(0) if is_number(dis15_state) else 0 %} {% set dis60 = dis60_state | float(0) if is_number(dis60_state) else 0 %}
+          {% set effective_w = [house_w, dis15, dis60, dis_now, 80] | max %}
+          {% if remaining_output_wh <= 0 %}
+            0.0
+          {% else %}
+            {{ (remaining_output_wh / effective_w) | round(1) }}
+          {% endif %}
+        attributes:
+          based_on: remaining energy until soc_off / max(house_consumption, battery_discharge, 80W)
+          note: SOC-derived energy/time estimate, not measured capacity. High-SOC voltage derating permits a limited contribution; critical voltage, SOC stop and other
+            active stops still block discharge.
+          stop_soc: '{{ states(''input_number.zendure_conf_soc_off'') | float(20) }}'
+          restart_soc: |
+            {{ [states('input_number.zendure_conf_soc_bypass') | float(25),
+                (states('input_number.zendure_conf_soc_off') | float(20)) + 3] | max }}
+          remaining_output_usable_wh: |
+            {% set stop_soc = states('input_number.zendure_conf_soc_off') | float(20) %}{% set ns = namespace(wh=0.0) %}{% for u in [1,2,3] %}{% set cu = states('input_number.zendure_conf_u' ~ u ~ '_capacity_wh') | float(1920) %}{% set socu = states('sensor.solarflow_' ~ u ~ '_battery_level') | float(-1) %}{% set vu = states('sensor.solarflow_' ~ u ~ '_cell_min_vol') | float(99) %}{% set bt = states('sensor.solarflow_' ~ u ~ '_battery_temp_control') | float(999) %}{% set ht = states('sensor.solarflow_' ~ u ~ '_hub_temp_control') | float(999) %}{% set on_u = states('sensor.solarflow_' ~ u ~ '_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] and is_state('input_boolean.zendure_unit_disabled_u' ~ u,'off') %}{% set blk = not on_u or socu < 0 or is_state('input_boolean.zendure_bypass_u' ~ u,'on') or is_state('input_boolean.zendure_emergency_u' ~ u,'on') or is_state('input_boolean.zendure_vguard_u' ~ u,'on') or is_state('input_boolean.zendure_calib_mode_u' ~ u,'on') or is_state('input_boolean.zendure_calib_discharge_u' ~ u,'on') or is_state('input_boolean.zendure_batt_temp_cooldown_u' ~ u,'on') or is_state('input_boolean.zendure_hub_temp_cooldown_u' ~ u,'on') or (bt < 200 and bt >= 55) or (ht < 200 and ht >= 65) or socu <= stop_soc or vu <= 3.10 or (vu < 3.12 and socu <= stop_soc + 8) %}{% if not blk %}{% set ns.wh = ns.wh + cu * ([socu - stop_soc, 0] | max) / 100 %}{% endif %}{% endfor %}{{ [ns.wh, 0] | max | round(0) }}
+          assumed_load_w: |
+            {% set load_avg_state = states('sensor.solarflow_house_load_mean_15m') %} {% set load_now_state = states('sensor.power_consumption') %} {% if is_number(load_avg_state) and load_avg_state | float(0) > 20 %}
+              {{ load_avg_state | float(0) | round(0) }}
+            {% elif is_number(load_now_state) %}
+              {{ load_now_state | float(0) | round(0) }}
+            {% else %}
+              {% set meter = 'sensor.zendure_grid_power' %}
+              {% set grid_w = states(meter) | float(0) %}
+              {% set output_w = states('sensor.solarflow_system_total_output') | float(0) %}
+              {{ [output_w + grid_w, 0] | max | round(0) }}
+            {% endif %}
+          assumed_discharge_w: |
+            {% set dis15_state = states('sensor.solarflow_discharge_mean_15m') %} {% set dis60_state = states('sensor.solarflow_discharge_mean_60s') %} {% set dis_now = states('sensor.solarflow_system_total_discharge_power_v24') | float(0) %} {% set dis15 = dis15_state | float(0) if is_number(dis15_state) else 0 %} {% set dis60 = dis60_state | float(0) if is_number(dis60_state) else 0 %} {{ [dis15, dis60, dis_now] | max | round(0) }}
+          eta_to_zero_h: |
+            {% set total_wh = states('sensor.solarflow_remaining_energy') | float(0) %} {% set pc_state = states('sensor.power_consumption') %} {% if is_number(pc_state) %}
+              {% set house_w = pc_state | float(0) %}
+            {% else %}
+              {% set meter = 'sensor.zendure_grid_power' %}
+              {% set grid_w = states(meter) | float(0) %}
+              {% set output_w = states('sensor.solarflow_system_total_output') | float(0) %}
+              {% set house_w = [output_w + grid_w, 0] | max %}
+            {% endif %} {% set dis15_state = states('sensor.solarflow_discharge_mean_15m') %} {% set dis60_state = states('sensor.solarflow_discharge_mean_60s') %} {% set dis_now = states('sensor.solarflow_system_total_discharge_power_v24') | float(0) %} {% set dis15 = dis15_state | float(0) if is_number(dis15_state) else 0 %} {% set dis60 = dis60_state | float(0) if is_number(dis60_state) else 0 %} {% set effective_w = [house_w, dis15, dis60, dis_now, 80] | max %} {{ (total_wh / effective_w) | round(1) }}
+          pretty: |
+            {% set h = this.state | float(0) %} {% set total_min = (h * 60) | int(0) %} {% set hh = (total_min // 60) | int(0) %} {% set mm = (total_min % 60) | int(0) %} {{ '%02d:%02d' | format(hh, mm) }}
+  - binary_sensor:
+      - name: SolarFlow Full Priority Cross Cycle
+        unique_id: solarflow_full_priority_cross_cycle
+        default_entity_id: binary_sensor.solarflow_full_priority_cross_cycle
+        device_class: problem
+        delay_on: 00:00:10
+        delay_off: 00:00:05
+        state: |-
+          {% set thr = states('input_number.zendure_conf_cross_cycle_threshold') | float(50) %}{% set now_ts = as_timestamp(now()) %}{% set ns = namespace(hit=false) %}
+          {% for i in [1,2,3] %}{% if is_state('input_boolean.zendure_full_priority_u' ~ i,'on') %}
+            {% set ai = now_ts - as_timestamp(state_attr('sensor.solarflow_' ~ i ~ '_mqtt_freshness_output_power','output_power_ts'), 0) %}
+            {% set di = states('sensor.solarflow_' ~ i ~ '_battery_discharge_power_estimated') | float(0) %}
+            {% set ci = states('sensor.solarflow_' ~ i ~ '_battery_charge_power_estimated') | float(0) %}
+            {% set outi = states('sensor.solarflow_' ~ i ~ '_output_power') | float(0) %}
+            {% set capi = states('input_number.zendure_effective_cap_u' ~ i) | float(0) %}
+            {% for j in [1,2,3] %}{% if j != i and is_state('input_boolean.zendure_unit_disabled_u' ~ j,'off') and states('sensor.solarflow_' ~ j ~ '_status_raw')|upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] %}
+              {% set aj = now_ts - as_timestamp(state_attr('sensor.solarflow_' ~ j ~ '_mqtt_freshness_output_power','output_power_ts'), 0) %}
+              {% set dj = states('sensor.solarflow_' ~ j ~ '_battery_discharge_power_estimated') | float(0) %}
+              {% set cj = states('sensor.solarflow_' ~ j ~ '_battery_charge_power_estimated') | float(0) %}
+              {% set outj = states('sensor.solarflow_' ~ j ~ '_output_power') | float(0) %}
+              {% set capj = states('input_number.zendure_effective_cap_u' ~ j) | float(0) %}
+              {% if ai < 120 and aj < 120 and ((di >= thr and cj >= thr and capj - outj >= thr) or (ci >= thr and dj >= thr and capi - outi >= thr)) %}{% set ns.hit = true %}{% endif %}
+            {% endif %}{% endfor %}
+          {% endif %}{% endfor %}{{ ns.hit }}
+        attributes:
+          direction: |-
+            {% set thr = states('input_number.zendure_conf_cross_cycle_threshold') | float(50) %}{% set ns = namespace(dir='none') %}
+            {% for i in [1,2,3] %}{% if ns.dir == 'none' and is_state('input_boolean.zendure_full_priority_u' ~ i,'on') %}
+              {% set di = states('sensor.solarflow_' ~ i ~ '_battery_discharge_power_estimated') | float(0) %}
+              {% set ci = states('sensor.solarflow_' ~ i ~ '_battery_charge_power_estimated') | float(0) %}
+              {% set outi = states('sensor.solarflow_' ~ i ~ '_output_power') | float(0) %}
+              {% set capi = states('input_number.zendure_effective_cap_u' ~ i) | float(0) %}
+              {% for j in [1,2,3] %}{% if ns.dir == 'none' and j != i and is_state('input_boolean.zendure_unit_disabled_u' ~ j,'off') and states('sensor.solarflow_' ~ j ~ '_status_raw')|upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] %}
+                {% set dj = states('sensor.solarflow_' ~ j ~ '_battery_discharge_power_estimated') | float(0) %}
+                {% set cj = states('sensor.solarflow_' ~ j ~ '_battery_charge_power_estimated') | float(0) %}
+                {% set outj = states('sensor.solarflow_' ~ j ~ '_output_power') | float(0) %}
+                {% set capj = states('input_number.zendure_effective_cap_u' ~ j) | float(0) %}
+                {% if di >= thr and cj >= thr and capj - outj >= thr %}{% set ns.dir = 'u' ~ i ~ '_discharges_u' ~ j ~ '_charges' %}
+                {% elif ci >= thr and dj >= thr and capi - outi >= thr %}{% set ns.dir = 'u' ~ i ~ '_charges_u' ~ j ~ '_discharges' %}{% endif %}
+              {% endif %}{% endfor %}
+            {% endif %}{% endfor %}{{ ns.dir }}
+          threshold_w: '{{ states(''input_number.zendure_conf_cross_cycle_threshold'') | int(50) }}'
+          u1_charge_w: '{{ states(''sensor.solarflow_1_battery_charge_power_estimated'') | int(0) }}'
+          u1_discharge_w: '{{ states(''sensor.solarflow_1_battery_discharge_power_estimated'') | int(0) }}'
+          u2_charge_w: '{{ states(''sensor.solarflow_2_battery_charge_power_estimated'') | int(0) }}'
+          u2_discharge_w: '{{ states(''sensor.solarflow_2_battery_discharge_power_estimated'') | int(0) }}'
+          u3_charge_w: '{{ states(''sensor.solarflow_3_battery_charge_power_estimated'') | int(0) }}'
+          u3_discharge_w: '{{ states(''sensor.solarflow_3_battery_discharge_power_estimated'') | int(0) }}'
+  - binary_sensor:
+      - name: Zendure Slow Export Guard
+        unique_id: zendure_slow_export_guard
+        default_entity_id: binary_sensor.zendure_slow_export_guard
+        state: '{{ (is_number(states(''sensor.zendure_grid_power'')) and state_attr(''sensor.zendure_grid_power'',''source_fresh'') | default(false) | bool and (state_attr(''input_datetime.zendure_grid_boot_ts'',''timestamp'')
+          | float(0)) > 1 and (state_attr(''sensor.zendure_grid_power'',''source_last_seen'') | float(0)) >= (state_attr(''input_datetime.zendure_grid_boot_ts'',''timestamp'')
+          | float(0)) and 0 <= as_timestamp(now())-(state_attr(''sensor.zendure_grid_power'',''source_last_seen'') | float(0)) < 30) and states(''sensor.zendure_grid_power'')
+          | float(0) < -(states(''input_number.zendure_conf_slow_export_w'') | float(30)) }}'
+        delay_on: '{{ states(''input_number.zendure_conf_slow_export_seconds'') | int(45) }}'
+      - name: Zendure Slow Export Cleared
+        unique_id: zendure_slow_export_cleared
+        default_entity_id: binary_sensor.zendure_slow_export_cleared
+        state: '{{ (is_number(states(''sensor.zendure_grid_power'')) and state_attr(''sensor.zendure_grid_power'',''source_fresh'') | default(false) | bool and (state_attr(''input_datetime.zendure_grid_boot_ts'',''timestamp'')
+          | float(0)) > 1 and (state_attr(''sensor.zendure_grid_power'',''source_last_seen'') | float(0)) >= (state_attr(''input_datetime.zendure_grid_boot_ts'',''timestamp'')
+          | float(0)) and 0 <= as_timestamp(now())-(state_attr(''sensor.zendure_grid_power'',''source_last_seen'') | float(0)) < 30) and states(''sensor.zendure_grid_power'')
+          | float(0) >= -10 }}'
+        delay_on: 00:00:10
+  - sensor:
+      - name: SolarFlow Total Solar Input
+        unique_id: solarflow_total_solar_input
+        default_entity_id: sensor.solarflow_total_solar_input
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: |
+          {% set ns = namespace(tot=0.0) %}
+          {% for u in [1,2,3] %}
+            {% if states('sensor.solarflow_' ~ u ~ '_status_raw')|upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] and is_number(states('sensor.solarflow_' ~ u ~ '_solar_input')) %}
+              {% set ns.tot = ns.tot + (states('sensor.solarflow_' ~ u ~ '_solar_input') | float(0)) %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.tot | int }}
+      - name: SolarFlow Total Grid Input
+        unique_id: solarflow_total_grid_input
+        default_entity_id: sensor.solarflow_total_grid_input
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: |
+          {% set ns = namespace(tot=0.0) %}
+          {% for u in [1,2,3] %}
+            {% if states('sensor.solarflow_' ~ u ~ '_status_raw')|upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] and is_number(states('sensor.solarflow_' ~ u ~ '_grid_input_power')) %}
+              {% set ns.tot = ns.tot + (states('sensor.solarflow_' ~ u ~ '_grid_input_power') | float(0)) %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.tot | int }}
+      - name: SolarFlow Total Solar Input Accounting
+        unique_id: solarflow_total_solar_input_accounting
+        default_entity_id: sensor.solarflow_total_solar_input_accounting
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        availability: |-
+          {{ states('sensor.solarflow_1_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_2_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_3_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] }}
+        state: |-
+          {% set ns = namespace(tot=0.0) %}
+          {% for u in [1,2,3] %}
+            {% if states('sensor.solarflow_' ~ u ~ '_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] and is_number(states('sensor.solarflow_' ~ u ~ '_solar_input')) %}
+              {% set ns.tot = ns.tot + (states('sensor.solarflow_' ~ u ~ '_solar_input') | float(0)) %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.tot | round(0) }}
+        attributes:
+          freshness_limit_s: '{{ 180 }}'
+          u1_source_age_s: '{% set ts = as_timestamp(state_attr(''sensor.solarflow_1_mqtt_freshness_solar'',''solar_ts''), 0) %} {{ (as_timestamp(now()) - ts) | round(1) if ts > 1 else -1 }}'
+          u2_source_age_s: '{% set ts = as_timestamp(state_attr(''sensor.solarflow_2_mqtt_freshness_solar'',''solar_ts''), 0) %} {{ (as_timestamp(now()) - ts) | round(1) if ts > 1 else -1 }}'
+          u3_source_age_s: '{% set ts = as_timestamp(state_attr(''sensor.solarflow_3_mqtt_freshness_solar'',''solar_ts''), 0) %} {{ (as_timestamp(now()) - ts) | round(1) if ts > 1 else -1 }}'
+      - name: SolarFlow Total Grid Input Accounting
+        unique_id: solarflow_total_grid_input_accounting
+        default_entity_id: sensor.solarflow_total_grid_input_accounting
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        availability: |-
+          {{ states('sensor.solarflow_1_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_2_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_3_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] }}
+        state: |-
+          {% set ns = namespace(tot=0.0) %}
+          {% for u in [1,2,3] %}
+            {% if states('sensor.solarflow_' ~ u ~ '_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] and is_number(states('sensor.solarflow_' ~ u ~ '_grid_input_power')) %}
+              {% set ns.tot = ns.tot + (states('sensor.solarflow_' ~ u ~ '_grid_input_power') | float(0)) %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.tot | round(0) }}
+        attributes:
+          freshness_limit_s: '{{ 180 }}'
+          u1_source_age_s: '{% set ts = as_timestamp(state_attr(''sensor.solarflow_1_mqtt_freshness_grid_input'',''grid_input_ts''), 0) %} {{ (as_timestamp(now()) - ts) | round(1) if ts > 1 else -1 }}'
+          u2_source_age_s: '{% set ts = as_timestamp(state_attr(''sensor.solarflow_2_mqtt_freshness_grid_input'',''grid_input_ts''), 0) %} {{ (as_timestamp(now()) - ts) | round(1) if ts > 1 else -1 }}'
+          u3_source_age_s: '{% set ts = as_timestamp(state_attr(''sensor.solarflow_3_mqtt_freshness_grid_input'',''grid_input_ts''), 0) %} {{ (as_timestamp(now()) - ts) | round(1) if ts > 1 else -1 }}'
+      - name: SolarFlow System Total Output Measured
+        unique_id: solarflow_system_total_output
+        default_entity_id: sensor.solarflow_system_total_output
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: '{{ ((states(''sensor.solarflow_1_output_power'') | float(0)) + (states(''sensor.solarflow_2_output_power'') | float(0)) + (states(''sensor.solarflow_3_output_power'') | float(0))) | round(0) }}'
+        attributes:
+          source: Fresh measured MQTT output only; no limit/command fallback
+          freshness_limit_s: 30
+        availability: |
+          {{ states('sensor.solarflow_1_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_2_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_3_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or is_number(states('sensor.solarflow_1_output_power')) or is_number(states('sensor.solarflow_2_output_power')) or is_number(states('sensor.solarflow_3_output_power')) }}
+      - name: SolarFlow System Total Output Raw Async
+        unique_id: solarflow_system_total_output_raw_async
+        default_entity_id: sensor.solarflow_system_total_output_raw_async
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: |
+          {% set ns = namespace(tot=0.0) %}
+          {% for u in [1,2,3] %}
+            {% if states('sensor.solarflow_' ~ u ~ '_status_raw')|upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] and is_number(states('sensor.solarflow_' ~ u ~ '_output_power')) %}
+              {% set ns.tot = ns.tot + (states('sensor.solarflow_' ~ u ~ '_output_power') | float(0)) %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.tot | int }}
+      - name: SolarFlow Output Timestamp Skew
+        unique_id: solarflow_output_timestamp_skew
+        default_entity_id: sensor.solarflow_output_timestamp_skew
+        unit_of_measurement: s
+        state_class: measurement
+        state: |
+          {% set ns = namespace(ts=[]) %}
+          {% for u in [1,2,3] %}
+            {% set t = as_timestamp(state_attr('sensor.solarflow_' ~ u ~ '_mqtt_freshness_output_power','output_power_ts'), 0) %}
+            {% if t > 1 and states('sensor.solarflow_' ~ u ~ '_status_raw')|upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] %}{% set ns.ts = ns.ts + [t] %}{% endif %}
+          {% endfor %}
+          {{ ((ns.ts | max) - (ns.ts | min)) | round(1) if ns.ts | length >= 2 else (0.0 if ns.ts | length == 1 else none) }}
+      - name: SolarFlow System Total Output Coherent
+        unique_id: solarflow_system_total_output_coherent
+        default_entity_id: sensor.solarflow_system_total_output_coherent
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        availability: |
+          {% set now_ts = as_timestamp(now()) %}{% set ns = namespace(ts=[], ok=true, cnt=0) %}
+          {% for u in [1,2,3] %}
+            {% set on = states('sensor.solarflow_' ~ u ~ '_status_raw')|upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] and is_state('input_boolean.zendure_unit_disabled_u' ~ u,'off') %}
+            {% if on %}
+              {% set d = states('input_number.zendure_last_dispatched_' ~ u) | int(0) %}
+              {% set dts = state_attr('input_datetime.zendure_last_dispatch_ts_u' ~ u,'timestamp') | float(0) %}
+              {% set fl = states('input_number.zendure_unconfirmed_down_floor_u' ~ u) | int(0) %}
+              {% set p_raw = states('sensor.solarflow_' ~ u ~ '_output_power') %}
+              {% set idle_zero = d == 0 and fl == 0 and is_number(p_raw) and (p_raw | float(1)) <= 2 and (dts <= 1 or (now_ts - dts) >= 8) %}
+              {% set t = as_timestamp(state_attr('sensor.solarflow_' ~ u ~ '_mqtt_freshness_output_power','output_power_ts'), 0) %}
+              {% set f = t > 1 and (now_ts - t) < 30 and is_number(p_raw) %}
+              {% set ns.cnt = ns.cnt + 1 %}
+              {% if not idle_zero %}{% if not f %}{% set ns.ok = false %}{% else %}{% set ns.ts = ns.ts + [t] %}{% endif %}{% endif %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.cnt >= 1 and ns.ok and (ns.ts | length < 2 or ((ns.ts | max) - (ns.ts | min)) <= 3) }}
+        state: |
+          {% set ns = namespace(tot=0.0) %}
+          {% for u in [1,2,3] %}
+            {% if states('sensor.solarflow_' ~ u ~ '_status_raw')|upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] and is_state('input_boolean.zendure_unit_disabled_u' ~ u,'off') %}
+              {% set ns.tot = ns.tot + (states('sensor.solarflow_' ~ u ~ '_output_power') | float(0)) %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.tot | int }}
+      - name: SolarFlow System Total Commanded
+        unique_id: solarflow_system_total_commanded
+        default_entity_id: sensor.solarflow_system_total_commanded
+        unit_of_measurement: W
+        device_class: power
+        state: |
+          {{ (states('input_number.zendure_last_sent_1') | int(0)) +
+             (states('input_number.zendure_last_sent_2') | int(0)) +
+             (states('input_number.zendure_last_sent_3') | int(0)) }}
+      - name: SolarFlow System Reserved Output Floor
+        unique_id: solarflow_system_reserved_output_floor
+        default_entity_id: sensor.solarflow_system_reserved_output_floor
+        unit_of_measurement: W
+        device_class: power
+        icon: mdi:shield-lock-outline
+        state: |
+          {{ (states('input_number.zendure_unconfirmed_down_floor_u1') | int(0)) +
+             (states('input_number.zendure_unconfirmed_down_floor_u2') | int(0)) +
+             (states('input_number.zendure_unconfirmed_down_floor_u3') | int(0)) }}
+        attributes:
+          floor_u1: '{{ states(''input_number.zendure_unconfirmed_down_floor_u1'') | int(0) }}'
+          floor_u2: '{{ states(''input_number.zendure_unconfirmed_down_floor_u2'') | int(0) }}'
+          floor_u3: '{{ states(''input_number.zendure_unconfirmed_down_floor_u3'') | int(0) }}'
+          target_u1: '{{ states(''input_number.zendure_down_floor_target_u1'') | int(0) }}'
+          target_u2: '{{ states(''input_number.zendure_down_floor_target_u2'') | int(0) }}'
+          target_u3: '{{ states(''input_number.zendure_down_floor_target_u3'') | int(0) }}'
+          reserved_total: |-
+            {% set now_ts = as_timestamp(now()) %}{% set ns = namespace(tot=0) %}
+            {% for u in [1,2,3] %}
+              {% set p_ts = as_timestamp(state_attr('sensor.solarflow_' ~ u ~ '_mqtt_freshness_output_power','output_power_ts'), 0) %}
+              {% set l_ts = as_timestamp(state_attr('sensor.solarflow_' ~ u ~ '_mqtt_freshness_output_limit','output_limit_ts'), 0) %}
+              {% set p = states('sensor.solarflow_' ~ u ~ '_output_power') | int(0) if p_ts > 1 and now_ts - p_ts < 12 and is_number(states('sensor.solarflow_' ~ u ~ '_output_power')) else 0 %}
+              {% set c = states('input_number.zendure_confirmed_output_' ~ u) | int(0) if l_ts > 1 and now_ts - l_ts < 30 else 0 %}
+              {% set ns.tot = ns.tot + ([states('input_number.zendure_unconfirmed_down_floor_u' ~ u) | int(0), states('input_number.zendure_last_dispatched_' ~ u) | int(0), c, p, 0] | max) %}
+            {% endfor %}{{ ns.tot }}
+          configured_system_limit: '{% set unit_limit = [[states(''input_number.zendure_conf_max_output_per_unit'') | int(800), 0] | max, 800] | min %} {% set system_limit = [[states(''input_number.zendure_conf_max_output'') | int(1600), 0] | max, 2400] | min %} {{ [system_limit, unit_limit * 3] | min }}'
+      - name: SolarFlow System Battery Level
+        unique_id: solarflow_system_battery_level
+        default_entity_id: sensor.solarflow_system_battery_level
+        unit_of_measurement: '%'
+        device_class: battery
+        state_class: measurement
+        availability: |
+          {{ (states('sensor.solarflow_1_battery_level') | float(-1)) >= 0 or (states('sensor.solarflow_2_battery_level') | float(-1)) >= 0 or (states('sensor.solarflow_3_battery_level') | float(-1)) >= 0 }}
+        state: |
+          {% set ns = namespace(sum=0, count=0) %}
+          {% for u in [1,2,3] %}
+            {% set s = states('sensor.solarflow_' ~ u ~ '_battery_level') | float(-1) %}
+            {% if s >= 0 and is_state('input_boolean.zendure_unit_disabled_u' ~ u,'off') %}{% set ns.sum = ns.sum + s %}{% set ns.count = ns.count + 1 %}{% endif %}
+          {% endfor %}
+          {{ (ns.sum / ns.count) | round(0) if ns.count > 0 else 0 }}
+      - name: SolarFlow System Total Charge Power V24
+        unique_id: solarflow_system_total_charge_power_v24
+        default_entity_id: sensor.solarflow_system_total_charge_power_v24
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        availability: |-
+          {{ states('sensor.solarflow_1_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_2_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_3_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] }}
+        state: |-
+          {% set ns = namespace(tot=0.0) %}
+          {% for u in [1,2,3] %}
+            {% set v = states('sensor.solarflow_' ~ u ~ '_battery_charge_power_estimated') %}
+            {% if is_number(v) %}{% set ns.tot = ns.tot + [v | float(0), 0] | max %}{% endif %}
+          {% endfor %}{{ ns.tot | round(0) }}
+      - name: SolarFlow System Total Discharge Power V24
+        unique_id: solarflow_system_total_discharge_power_v24
+        default_entity_id: sensor.solarflow_system_total_discharge_power_v24
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        availability: |-
+          {{ states('sensor.solarflow_1_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_2_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_3_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE',''] }}
+        state: |-
+          {% set ns = namespace(tot=0.0) %}
+          {% for u in [1,2,3] %}
+            {% set v = states('sensor.solarflow_' ~ u ~ '_battery_discharge_power_estimated') %}
+            {% if is_number(v) %}{% set ns.tot = ns.tot + [v | float(0), 0] | max %}{% endif %}
+          {% endfor %}{{ ns.tot | round(0) }}
+      - name: SolarFlow Remaining Energy
+        unique_id: solarflow_remaining_energy_wh
+        default_entity_id: sensor.solarflow_remaining_energy
+        unit_of_measurement: Wh
+        state: |
+          {% set ns = namespace(wh=0.0) %}
+          {% for u in [1,2,3] %}
+            {% set s = states('sensor.solarflow_' ~ u ~ '_battery_level') | float(-1) %}
+            {% if s >= 0 and is_state('input_boolean.zendure_unit_disabled_u' ~ u,'off') %}{% set ns.wh = ns.wh + (states('input_number.zendure_conf_u' ~ u ~ '_capacity_wh') | float(1920)) * s / 100 %}{% endif %}
+          {% endfor %}
+          {{ [ns.wh, 0] | max | round(0) }}
+      - name: SolarFlow Remaining Usable Energy
+        unique_id: solarflow_remaining_usable_energy_wh
+        default_entity_id: sensor.solarflow_remaining_usable_energy
+        unit_of_measurement: Wh
+        state: |
+          {% set soc_off = states('input_number.zendure_conf_soc_off') | float(20) %}{% set ns = namespace(wh=0.0) %}
+          {% for u in [1,2,3] %}
+            {% set s = states('sensor.solarflow_' ~ u ~ '_battery_level') | float(-1) %}
+            {% if s > soc_off and is_state('input_boolean.zendure_unit_disabled_u' ~ u,'off') %}{% set ns.wh = ns.wh + (states('input_number.zendure_conf_u' ~ u ~ '_capacity_wh') | float(1920)) * ((s - soc_off) / 100) %}{% endif %}
+          {% endfor %}
+          {{ [ns.wh, 0] | max | round(0) }}
+      - name: SolarFlow Full Priority State
+        unique_id: solarflow_full_priority_state
+        default_entity_id: sensor.solarflow_full_priority_state
+        state: '{% set ns = namespace(u=[]) %}{% for u in [1,2,3] %}{% if is_state(''input_boolean.zendure_full_priority_u'' ~ u,''on'') %}{% set ns.u = ns.u + [''u'' ~ u] %}{% endif %}{% endfor %}{{ ns.u | join('','') if ns.u | length > 0 else ''none'' }}'
+        attributes:
+          soc_u1: '{{ states(''sensor.solarflow_1_battery_level'') }}'
+          soc_u2: '{{ states(''sensor.solarflow_2_battery_level'') }}'
+          soc_u3: '{{ states(''sensor.solarflow_3_battery_level'') }}'
+          charge_u1_w: '{{ states(''sensor.solarflow_1_battery_charge_power_estimated'') | int(0) }}'
+          discharge_u1_w: '{{ states(''sensor.solarflow_1_battery_discharge_power_estimated'') | int(0) }}'
+          charge_u2_w: '{{ states(''sensor.solarflow_2_battery_charge_power_estimated'') | int(0) }}'
+          discharge_u2_w: '{{ states(''sensor.solarflow_2_battery_discharge_power_estimated'') | int(0) }}'
+          charge_u3_w: '{{ states(''sensor.solarflow_3_battery_charge_power_estimated'') | int(0) }}'
+          discharge_u3_w: '{{ states(''sensor.solarflow_3_battery_discharge_power_estimated'') | int(0) }}'
+          cross_cycle: '{{ is_state(''binary_sensor.solarflow_full_priority_cross_cycle'',''on'') }}'
+          cross_cycle_block_reason: '{{ states(''input_text.zendure_cross_cycle_block_reason'') }}'
+          diagnostic: '{{ states(''input_text.zendure_full_priority_diagnostic'') }}'
+      - name: SolarFlow Balance Result Counters
+        unique_id: solarflow_balance_result_counters
+        default_entity_id: sensor.solarflow_balance_result_counters
+        state: '{{ states(''input_number.zendure_balance_success_total'') | int(0) }}'
+        attributes:
+          success: '{{ states(''input_number.zendure_balance_success_total'') | int(0) }}'
+          superseded: '{{ states(''input_number.zendure_balance_superseded_total'') | int(0) }}'
+          wire_failure: '{{ states(''input_number.zendure_balance_wire_failure_total'') | int(0) }}'
+          physical_failure: '{{ states(''input_number.zendure_balance_physical_failure_total'') | int(0) }}'
+          no_fresh_sample: '{{ states(''input_number.zendure_balance_no_fresh_sample_total'') | int(0) }}'
+          last_result: '{{ states(''input_text.zendure_balance_last_result'') }}'
+      - name: SolarFlow Total Output Measured
+        unique_id: solarflow_total_output_measured
+        default_entity_id: sensor.solarflow_total_output_measured
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        availability: |
+          {{ states('sensor.solarflow_1_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_2_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_3_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or is_number(states('sensor.solarflow_1_output_power')) or is_number(states('sensor.solarflow_2_output_power')) or is_number(states('sensor.solarflow_3_output_power')) }}
+        state: '{{ ((states(''sensor.solarflow_1_output_power'') | float(0)) + (states(''sensor.solarflow_2_output_power'') | float(0)) + (states(''sensor.solarflow_3_output_power'') | float(0))) | round(0) }}'
+      - name: SolarFlow Total Grid Input Measured
+        unique_id: solarflow_total_grid_input_measured
+        default_entity_id: sensor.solarflow_total_grid_input_measured
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        availability: |
+          {{ states('sensor.solarflow_1_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_2_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_3_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or is_number(states('sensor.solarflow_1_grid_input_power')) or is_number(states('sensor.solarflow_2_grid_input_power')) or is_number(states('sensor.solarflow_3_grid_input_power')) }}
+        state: '{{ ((states(''sensor.solarflow_1_grid_input_power'') | float(0)) + (states(''sensor.solarflow_2_grid_input_power'') | float(0)) + (states(''sensor.solarflow_3_grid_input_power'') | float(0))) | round(0) }}'
+      - name: SolarFlow Total Solar Input Measured
+        unique_id: solarflow_total_solar_input_measured
+        default_entity_id: sensor.solarflow_total_solar_input_measured
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        availability: |
+          {{ states('sensor.solarflow_1_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_2_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or states('sensor.solarflow_3_status_raw') | upper not in ['UNAVAILABLE','UNKNOWN','FAULT','ERROR','NONE','']
+             or is_number(states('sensor.solarflow_1_solar_input')) or is_number(states('sensor.solarflow_2_solar_input')) or is_number(states('sensor.solarflow_3_solar_input')) }}
+        state: '{{ ((states(''sensor.solarflow_1_solar_input'') | float(0)) + (states(''sensor.solarflow_2_solar_input'') | float(0)) + (states(''sensor.solarflow_3_solar_input'') | float(0))) | round(0) }}'
+      - name: SolarFlow House Load Measured
+        unique_id: solarflow_house_load_measured
+        default_entity_id: sensor.solarflow_house_load_measured
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        availability: '{{ is_number(states(''sensor.zendure_grid_power'')) and state_attr(''sensor.zendure_grid_power'',''source_fresh'') | default(false) | bool }}'
+        state: '{{ [(states(''sensor.zendure_grid_power'') | float(0)) + (states(''sensor.solarflow_total_output_measured'') | float(0)) - (states(''sensor.solarflow_total_grid_input_measured'') | float(0)), 0] | max | round(0) }}'
+sensor:
+  - platform: integration
+    source: sensor.solarflow_total_solar_input_accounting
+    name: SolarFlow System Solar Yield Total
+    unit_prefix: k
+    method: left
+    max_sub_interval:
+      minutes: 1
+  - platform: integration
+    source: sensor.solarflow_system_total_charge_power_v24
+    name: SolarFlow System Battery In Total V24
+    unit_prefix: k
+    method: left
+    max_sub_interval:
+      minutes: 1
+  - platform: integration
+    source: sensor.solarflow_system_total_discharge_power_v24
+    name: SolarFlow System Battery Out Total V24
+    unit_prefix: k
+    method: left
+    max_sub_interval:
+      minutes: 1
+  - platform: statistics
+    entity_id: sensor.zendure_grid_power
+    name: Zendure Load Mean 60s
+    unique_id: zendure_load_mean_60s
+    state_characteristic: mean
+    sampling_size: 120
+    max_age:
+      seconds: 60
+  - platform: statistics
+    entity_id: sensor.zendure_grid_power
+    name: Zendure Load Mean 5m
+    unique_id: zendure_load_mean_5m
+    state_characteristic: mean
+    sampling_size: 600
+    max_age:
+      minutes: 5
+  - platform: statistics
+    entity_id: sensor.solarflow_system_total_discharge_power_v24
+    name: SolarFlow Discharge Mean 60s
+    unique_id: solarflow_discharge_mean_60s
+    state_characteristic: mean
+    sampling_size: 120
+    max_age:
+      seconds: 60
+  - platform: statistics
+    entity_id: sensor.solarflow_house_load_measured
+    name: SolarFlow House Load Mean 15m
+    unique_id: solarflow_house_load_mean_15m
+    state_characteristic: average_step
+    sampling_size: 600
+    max_age:
+      minutes: 15
+  - platform: statistics
+    entity_id: sensor.solarflow_system_total_discharge_power_v24
+    name: SolarFlow Discharge Mean 15m
+    unique_id: solarflow_discharge_mean_15m
+    state_characteristic: average_step
+    sampling_size: 600
+    max_age:
+      minutes: 15
+  - platform: statistics
+    entity_id: sensor.solarflow_house_load_measured
+    name: SolarFlow House Load StdDev 60s
+    unique_id: solarflow_house_load_stddev_60s
+    state_characteristic: standard_deviation
+    sampling_size: 120
+    max_age:
+      seconds: 60
+script:
+  zendure_emergency_notify:
+    alias: 'Zendure: Emergency Notify (isolated network I/O)'
+    mode: parallel
+    max: 6
+    max_exceeded: warning
+    fields:
+      message:
+        description: message
+      title:
+        description: title
+      notification_id:
+        description: notification_id
+      recipients:
+        description: Existing notification entity/entities; optional.
+    sequence:
+      - variables:
+          default_recipients: !secret 'telegram_id1'
+      - if:
+          - condition: template
+            value_template: '{{ title | default('''') | length > 0 }}'
+        then:
+          - action: persistent_notification.create
+            data:
+              title: '{{ title }}'
+              message: '{{ message }}'
+              notification_id: '{{ notification_id }}'
+            continue_on_error: true
+      - action: notify.send_message
+        target:
+          entity_id: '{{ recipients | default(default_recipients,true) }}'
+        data:
+          message: '{{ message }}'
+        continue_on_error: true
+  zendure_emergency_audit:
+    alias: 'Zendure: Emergency and SoC Audit V212'
+    mode: parallel
+    max: 8
+    fields:
+      unit:
+        description: 1, 2 oder 3
+      code:
+        description: Ereignistyp
+      detail:
+        description: Diagnosetext
+    sequence:
+      - condition: template
+        value_template: '{{ unit | int(0) in [1,2,3] }}'
+      - variables:
+          u: '{{ unit | int(0) }}'
+          prefix: '{{ ''sensor.solarflow_'' ~ (unit | int(0)) ~ ''_'' }}'
+          freshness: '{{ ''sensor.solarflow_'' ~ (unit | int(0)) ~ ''_mqtt_freshness'' }}'
+          stamp: '{{ now().isoformat() }}'
+      - action: input_text.set_value
+        target:
+          entity_id: '{{ ''input_text.zendure_emergency_diagnostic_u'' ~ u }}'
+        data:
+          value: '{{ (stamp ~ ''|'' ~ code ~ ''|'' ~ detail)[:255] }}'
+      - event: zendure_emergency_diagnostic
+        event_data:
+          unit: '{{ u }}'
+          time: '{{ stamp }}'
+          code: '{{ code }}'
+          detail: '{{ detail }}'
+          soc: '{{ states(prefix ~ ''battery_level'') }}'
+          cell_min_v: '{{ states(prefix ~ ''cell_min_vol'') }}'
+          cell_max_v: '{{ states(prefix ~ ''cell_max_vol'') }}'
+          cell_spread_v: '{{ states(prefix ~ ''cell_imbalance'') }}'
+          battery_temperature: '{{ states(prefix ~ ''battery_temp_control'') }}'
+          hub_temperature: '{{ states(prefix ~ ''hub_temp_control'') }}'
+          output_w: '{{ states(prefix ~ ''output_power'') }}'
+          output_limit_w: '{{ states(prefix ~ ''output_limit'') }}'
+          bms_w: '{{ states(prefix ~ ''bms_leistung'') }}'
+          pack_state: '{{ states(prefix ~ ''status_raw'') }}'
+          grid_input_w: '{{ states(prefix ~ ''grid_input_power'') }}'
+          input_limit_w: '{{ states(prefix ~ ''input_limit'') }}'
+          ac_mode: '{{ states(prefix ~ ''ac_mode'') }}'
+          pv_w: '{{ states(prefix ~ ''solar_input'') }}'
+          grid_w: '{{ states(''sensor.zendure_grid_power'') }}'
+          emergency_state: '{{ states(''input_text.zendure_emergency_state_u'' ~ u) }}'
+          output_sample_at: '{{ state_attr((freshness ~ ''_output_power''),''output_power_ts'') }}'
+          bms_sample_at: '{{ state_attr((freshness ~ ''_emerg_bms_power''),''bms_power_valid_ts'') }}'
+          grid_input_sample_at: '{{ state_attr((freshness ~ ''_grid_input''),''grid_input_ts'') }}'
+          input_limit_sample_at: '{{ state_attr((freshness ~ ''_emerg_input_limit''),''input_limit_valid_ts'') }}'
+          ac_mode_sample_at: '{{ state_attr((freshness ~ ''_emerg_ac_mode''),''ac_mode_valid_ts'') }}'
+          soc_sample_at: '{{ state_attr((freshness ~ ''_soc''),''soc_ts'') }}'
+          pv_sample_at: '{{ state_attr((freshness ~ ''_solar''),''solar_total_ts'') }}'
+      - action: logbook.log
+        data:
+          name: '{{ ''Zendure U'' ~ u ~ '' Notlade-/SoC-Diagnose'' }}'
+          message: '{{ code ~ '': '' ~ detail ~ ''; SoC='' ~ states(prefix ~ ''battery_level'') ~ ''; Tmin-Zelle='' ~ states(prefix ~ ''cell_min_vol'') ~ ''V; Tbat=''
+            ~ states(prefix ~ ''battery_temp_control'') ~ ''; Out='' ~ states(prefix ~ ''output_power'') ~ ''W; AC='' ~ states(prefix ~ ''grid_input_power'') ~ ''W; BMS=''
+            ~ states(prefix ~ ''bms_leistung'') ~ ''W; Status='' ~ states(prefix ~ ''status_raw'') }}'
+          entity_id: '{{ prefix ~ ''battery_level'' }}'
+        continue_on_error: true
+  zendure_capture_output_diagnostics:
+    alias: 'Zendure: Capture Output Diagnostics (45 seconds)'
+    description: Read-only capture of existing MQTT messages; no device requests or control writes.
+    mode: single
+    max_exceeded: silent
+    sequence:
+      - condition: template
+        value_template: '{{ not is_state(''timer.zendure_output_diagnostic_capture'',''active'') }}'
+      - action: timer.start
+        target:
+          entity_id: timer.zendure_output_diagnostic_capture
+        data:
+          duration: 00:00:45
+      - repeat:
+          for_each: [1, 2, 3]
+          sequence:
+            - if:
+                - condition: template
+                  value_template: '{{ states(''automation.zendure_diagnostic_mqtt_capture_u'' ~ repeat.item) not in [''unknown'',''unavailable''] }}'
+              then:
+                - event: zendure_output_diagnostic_sample
+                  event_data:
+                    unit: '{{ repeat.item }}'
+                    kind: start
+                    received_at: '{{ as_timestamp(now()) }}'
+                - action: automation.turn_on
+                  target:
+                    entity_id: '{{ ''automation.zendure_diagnostic_mqtt_capture_u'' ~ repeat.item }}'
+automation:
+  - alias: 'Zendure: Safety Kill Switch (Auto-Mode OFF)'
+    id: zendure_safety_kill_switch
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.zendure_auto_mode
+        to: 'off'
+        id: 'off'
+      - trigger: state
+        entity_id: input_boolean.zendure_auto_mode
+        to: 'on'
+        id: 'on'
+    actions:
+      - if:
+          - condition: template
+            value_template: '{{ trigger.id == ''on'' }}'
+        then:
+          - stop: Auto-Mode ON - Kill Switch aborted.
+      - repeat:
+          for_each: [1, 2, 3]
+          sequence:
+            - if:
+                - condition: template
+                  value_template: '{{ states(''input_boolean.zendure_unit_disabled_u'' ~ repeat.item) not in [''unknown'',''unavailable''] }}'
+              then:
+                - action: input_boolean.turn_off
+                  target:
+                    entity_id:
+                      - '{{ ''input_boolean.zendure_emergency_u'' ~ repeat.item }}'
+                      - '{{ ''input_boolean.zendure_calib_mode_u'' ~ repeat.item }}'
+                      - '{{ ''input_boolean.zendure_vguard_u'' ~ repeat.item }}'
+                      - '{{ ''input_boolean.zendure_calib_discharge_u'' ~ repeat.item }}'
+                      - '{{ ''input_boolean.zendure_force_calib_u'' ~ repeat.item }}'
+                      - '{{ ''input_boolean.zendure_manual_charge_u'' ~ repeat.item }}'
+                - action: input_datetime.set_datetime
+                  target:
+                    entity_id:
+                      - '{{ ''input_datetime.zendure_natural_full_hold_start_u'' ~ repeat.item }}'
+                      - '{{ ''input_datetime.zendure_natural_balance_start_u'' ~ repeat.item }}'
+                  data:
+                    datetime: '1970-01-01 00:00:00'
+      - delay: 00:00:01
+      - if:
+          - condition: state
+            entity_id: input_boolean.zendure_auto_mode
+            state: 'off'
+        then:
+          - repeat:
+              for_each: [1, 2, 3]
+              sequence:
+                - if:
+                    - condition: template
+                      value_template: '{{ states(''script.zendure_reset_u'' ~ repeat.item ~ ''_output_safe'') not in [''unknown'',''unavailable''] }}'
+                  then:
+                    - action: '{{ ''script.zendure_reset_u'' ~ repeat.item ~ ''_output_safe'' }}'
+  - alias: 'Zendure: Runtime Write Guards Bootstrap'
+    id: zendure_runtime_write_guards_bootstrap
+    mode: single
+    initial_state: true
+    triggers:
+      - trigger: homeassistant
+        event: start
+    actions:
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.zendure_grid_boot_ts
+        data:
+          timestamp: '{{ as_timestamp(now()) }}'
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.zendure_runtime_writers_ready
+      - action: script.zendure_clear_pending_transfer
+      - action: script.zendure_clear_balance_transaction
+      - action: input_boolean.turn_off
+        target:
+          entity_id:
+            - input_boolean.zendure_cross_cycle_rearm_pending
+            - input_boolean.zendure_cross_cycle_rearm_used
+            - input_boolean.zendure_cross_cycle_blocked_recheck_used
+      - action: timer.cancel
+        target:
+          entity_id: timer.zendure_cross_cycle_blocked_recheck
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.zendure_cross_cycle_block_reason
+        data:
+          value: none
+      - variables:
+          now_ts: '{{ now().timestamp() }}'
+          out_cap: '{{ states(''input_number.zendure_conf_write_bucket_capacity'') | float(5) }}'
+          cfg_cap: '{{ states(''input_number.zendure_conf_config_bucket_capacity'') | float(3) }}'
+      - repeat:
+          for_each: [1, 2, 3]
+          sequence:
+            - if:
+                - condition: template
+                  value_template: '{{ states(''input_boolean.zendure_unit_disabled_u'' ~ repeat.item) not in [''unknown'',''unavailable''] }}'
+              then:
+                - variables:
+                    u: '{{ repeat.item }}'
+                - action: input_boolean.turn_off
+                  target:
+                    entity_id:
+                      - '{{ ''input_boolean.zendure_wire_emergency_lock_u'' ~ u }}'
+                      - '{{ ''input_boolean.zendure_zero_delivery_pending_u'' ~ u }}'
+                      - '{{ ''input_boolean.zendure_smartmode_verifying_u'' ~ u }}'
+                - action: '{{ ''script.zendure_clear_deferred_u'' ~ u }}'
+                - if:
+                    - condition: template
+                      value_template: '{{ not is_state(''input_boolean.zendure_emergency_u'' ~ u,''on'') and not is_state(''input_boolean.zendure_calib_mode_u'' ~ u,''on'') and not is_state(''input_boolean.zendure_maintenance_interlock_u'' ~ u,''on'') }}'
+                  then:
+                    - action: input_text.set_value
+                      target:
+                        entity_id:
+                          - '{{ ''input_text.zendure_ac_mode_u'' ~ u }}'
+                          - '{{ ''input_text.zendure_desired_acmode_u'' ~ u }}'
+                          - '{{ ''input_text.zendure_last_published_acmode_u'' ~ u }}'
+                      data:
+                        value: Output mode
+                - action: input_datetime.set_datetime
+                  target:
+                    entity_id: '{{ ''input_datetime.zendure_last_low_soc_zero_reassert_ts_u'' ~ u }}'
+                  data:
+                    datetime: '1970-01-01 00:00:00'
+                - if:
+                    - condition: template
+                      value_template: '{{ is_state(''input_boolean.zendure_runtime_guards_initialized'',''off'') or not is_number(states(''input_number.zendure_write_tokens_u'' ~ u)) or states(''input_number.zendure_write_tokens_u'' ~ u) | float(-1) < 0 or states(''input_number.zendure_write_tokens_u'' ~ u) | float(99) > out_cap | float(5) }}'
+                  then:
+                    - action: input_number.set_value
+                      target:
+                        entity_id: '{{ ''input_number.zendure_write_tokens_u'' ~ u }}'
+                      data:
+                        value: '{{ out_cap | float(5) }}'
+                - if:
+                    - condition: template
+                      value_template: '{{ is_state(''input_boolean.zendure_runtime_guards_initialized'',''off'') or not is_number(states(''input_number.zendure_config_write_tokens_u'' ~ u)) or states(''input_number.zendure_config_write_tokens_u'' ~ u) | float(-1) < 0 or states(''input_number.zendure_config_write_tokens_u'' ~ u) | float(99) > cfg_cap | float(3) }}'
+                  then:
+                    - action: input_number.set_value
+                      target:
+                        entity_id: '{{ ''input_number.zendure_config_write_tokens_u'' ~ u }}'
+                      data:
+                        value: '{{ cfg_cap | float(3) }}'
+                - if:
+                    - condition: template
+                      value_template: '{{ (state_attr(''input_datetime.zendure_write_budget_ts_u'' ~ u,''timestamp'') | float(0)) <= 1 }}'
+                  then:
+                    - action: input_datetime.set_datetime
+                      target:
+                        entity_id: '{{ ''input_datetime.zendure_write_budget_ts_u'' ~ u }}'
+                      data:
+                        timestamp: '{{ now_ts }}'
+                - if:
+                    - condition: template
+                      value_template: '{{ (state_attr(''input_datetime.zendure_config_write_budget_ts_u'' ~ u,''timestamp'') | float(0)) <= 1 }}'
+                  then:
+                    - action: input_datetime.set_datetime
+                      target:
+                        entity_id: '{{ ''input_datetime.zendure_config_write_budget_ts_u'' ~ u }}'
+                      data:
+                        timestamp: '{{ now_ts }}'
+                - if:
+                    - condition: template
+                      value_template: '{{ (state_attr(''input_datetime.zendure_last_any_publish_ts_u'' ~ u,''timestamp'') | float(0)) <= 1 }}'
+                  then:
+                    - action: input_datetime.set_datetime
+                      target:
+                        entity_id: '{{ ''input_datetime.zendure_last_any_publish_ts_u'' ~ u }}'
+                      data:
+                        timestamp: '{{ now_ts }}'
+                - if:
+                    - condition: template
+                      value_template: '{{ state_attr(''input_datetime.zendure_last_emergency_zero_ts_u'' ~ u,''timestamp'') | float(0) <= 1 }}'
+                  then:
+                    - action: input_datetime.set_datetime
+                      target:
+                        entity_id: '{{ ''input_datetime.zendure_last_emergency_zero_ts_u'' ~ u }}'
+                      data:
+                        timestamp: '{{ now_ts - 60 }}'
+                - if:
+                    - condition: template
+                      value_template: '{{ states(''input_boolean.zendure_emergency_zero_bypass_used_u'' ~ u) not in [''on'',''off''] }}'
+                  then:
+                    - action: input_boolean.turn_off
+                      target:
+                        entity_id: '{{ ''input_boolean.zendure_emergency_zero_bypass_used_u'' ~ u }}'
+                - if:
+                    - condition: template
+                      value_template: '{{ not is_number(states(''input_number.zendure_unconfirmed_down_floor_u'' ~ u)) or states(''input_number.zendure_unconfirmed_down_floor_u'' ~ u) | int(0) <= 0 }}'
+                  then:
+                    - action: input_number.set_value
+                      target:
+                        entity_id:
+                          - '{{ ''input_number.zendure_unconfirmed_down_floor_u'' ~ u }}'
+                          - '{{ ''input_number.zendure_down_floor_target_u'' ~ u }}'
+                          - '{{ ''input_number.zendure_down_floor_generation_u'' ~ u }}'
+                      data:
+                        value: 0
+                    - action: input_datetime.set_datetime
+                      target:
+                        entity_id: '{{ ''input_datetime.zendure_down_floor_dispatch_ts_u'' ~ u }}'
+                      data:
+                        datetime: '1970-01-01 00:00:00'
+                - action: input_boolean.turn_on
+                  target:
+                    entity_id: '{{ ''input_boolean.zendure_smartmode_ready_u'' ~ u }}'
+                - action: input_datetime.set_datetime
+                  target:
+                    entity_id:
+                      - '{{ ''input_datetime.zendure_smartmode_actual_ts_u'' ~ u }}'
+                      - '{{ ''input_datetime.zendure_smartmode_request_ts_u'' ~ u }}'
+                  data:
+                    timestamp: '{{ now_ts }}'
+                - action: timer.cancel
+                  target:
+                    entity_id: '{{ ''timer.zendure_smartmode_retry_u'' ~ u }}'
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.zendure_runtime_guards_initialized
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.zendure_dynamic_bias_boost
+        data:
+          value: 0
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.zendure_control_quality_state
+        data:
+          value: Stable
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.zendure_control_quality_metrics
+        data:
+          value: '{}'
+      - action: script.zendure_allocation_bookkeeping
+        data:
+          reset: true
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.zendure_runtime_writers_ready
+  - alias: 'Zendure: Initialize Calibration Timer'
+    id: zendure_init_calib_timer
+    mode: single
+    initial_state: true
+    triggers:
+      - trigger: homeassistant
+        event: start
+    actions:
+      - variables:
+          fresh_install_unseeded: >-
+            {{ not is_state('input_boolean.zendure_v213_settings_initialized','on')
+               or (states('input_number.zendure_conf_max_output_per_unit') | int(0) == 0
+                   and states('input_number.zendure_conf_max_output') | int(0) == 0) }}
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_calib_days'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_calib_days
+            data:
+              value: 14
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_max_output_per_unit'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_max_output_per_unit
+            data:
+              value: 800
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_max_output'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_max_output
+            data:
+              value: 1000
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_rebalance_min_delta'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_rebalance_min_delta
+            data:
+              value: 80
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_rebalance_stable_seconds'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_rebalance_stable_seconds
+            data:
+              value: 30
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_full_priority_release_soc'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_full_priority_release_soc
+            data:
+              value: 98
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_full_priority_fallback_share'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_full_priority_fallback_share
+            data:
+              value: 90
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_full_priority_probe_step'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_full_priority_probe_step
+            data:
+              value: 50
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_cross_cycle_threshold'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_cross_cycle_threshold
+            data:
+              value: 50
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_full_priority_probe_backoff_min'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_full_priority_probe_backoff_min
+            data:
+              value: 15
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_balance_anchor_max_age_min'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_balance_anchor_max_age_min
+            data:
+              value: 120
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_single_temp_cap'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_single_temp_cap
+            data:
+              value: 400
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_write_bucket_capacity'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_write_bucket_capacity
+            data:
+              value: 5
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_write_refill_seconds'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_write_refill_seconds
+            data:
+              value: 4
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_write_reserved_reduction_tokens'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_write_reserved_reduction_tokens
+            data:
+              value: 1
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_config_bucket_capacity'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_config_bucket_capacity
+            data:
+              value: 3
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_config_refill_seconds'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_config_refill_seconds
+            data:
+              value: 10
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_single_temp_charge_cap'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_single_temp_charge_cap
+            data:
+              value: 150
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_transfer_timeout_s'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_transfer_timeout_s
+            data:
+              value: 30
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_failsafe_watt'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_failsafe_watt
+            data:
+              value: 130
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_grid_bias'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_grid_bias
+            data:
+              value: 10
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_min_change'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_min_change
+            data:
+              value: 8
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_hysteresis'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_hysteresis
+            data:
+              value: 10
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_emerg_pv_gate'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_emerg_pv_gate
+            data:
+              value: 150
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_u1_capacity_wh'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_u1_capacity_wh
+            data:
+              value: 1920
+      - if:
+          - condition: template
+            value_template: '{{ states(''input_number.zendure_conf_u2_capacity_wh'') not in [''unknown'',''unavailable''] and (not is_number(states(''input_number.zendure_conf_u2_capacity_wh'')) or fresh_install_unseeded | bool) }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_u2_capacity_wh
+            data:
+              value: 1920
+      - if:
+          - condition: template
+            value_template: '{{ states(''input_number.zendure_conf_u3_capacity_wh'') not in [''unknown'',''unavailable''] and (not is_number(states(''input_number.zendure_conf_u3_capacity_wh'')) or fresh_install_unseeded | bool) }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_u3_capacity_wh
+            data:
+              value: 1920
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_calib_max_hours'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_calib_max_hours
+            data:
+              value: 30
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_calib_pv_low'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_calib_pv_low
+            data:
+              value: 40
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_calib_pv_high'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_calib_pv_high
+            data:
+              value: 70
+      - if:
+          - condition: template
+            value_template: '{{ not is_number(states(''input_number.zendure_conf_vguard_set_min_output'')) or fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_vguard_set_min_output
+            data:
+              value: 30
+      - if:
+          - condition: template
+            value_template: '{{ fresh_install_unseeded | bool }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_slow_export_w
+            data:
+              value: 30
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_slow_export_seconds
+            data:
+              value: 45
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_slow_export_alarm_seconds
+            data:
+              value: 120
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_slow_export_alarm_wh
+            data:
+              value: 5
+          - if:
+              - condition: template
+                value_template: '{{ not is_state(''input_boolean.zendure_v213_settings_initialized'',''on'') }}'
+            then:
+              - action: input_boolean.turn_on
+                target:
+                  entity_id: input_boolean.zendure_v213_settings_initialized
+      - if:
+          - condition: template
+            value_template: '{{ not is_state(''input_boolean.zendure_dynamic_control_initialized'',''on'') }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_dynamic_bias_max_boost
+            data:
+              value: 25
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_conf_solar_calib_cutoff_hour
+            data:
+              value: 16
+          - action: input_boolean.turn_on
+            target:
+              entity_id:
+                - input_boolean.zendure_conf_dynamic_grid_bias
+                - input_boolean.zendure_conf_solar_calib_delay
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.zendure_dynamic_control_initialized
+      - variables:
+          soc_off: '{{ states(''input_number.zendure_conf_soc_off'') | float(20) }}'
+          min_out: '{{ states(''input_number.zendure_conf_vguard_set_min_output'') | float(30) }}'
+      - if:
+          - condition: state
+            entity_id: input_boolean.zendure_vguard_u1
+            state: 'on'
+        then:
+          - action: script.zendure_set_u1_outputlimit_zero
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_last_sent_1
+            data:
+              value: 0
+      - if:
+          - condition: state
+            entity_id: input_boolean.zendure_vguard_u2
+            state: 'on'
+        then:
+          - action: script.zendure_set_u2_outputlimit_zero
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_last_sent_2
+            data:
+              value: 0
+      - if:
+          - condition: state
+            entity_id: input_boolean.zendure_vguard_u3
+            state: 'on'
+        then:
+          - action: script.zendure_set_u3_outputlimit_zero
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_last_sent_3
+            data:
+              value: 0
+      - if:
+          - condition: template
+            value_template: |
+              {% set vmin = states('sensor.solarflow_1_cell_min_vol')|float(99) %} {% set soc = states('sensor.solarflow_1_battery_level')|float(100) %} {% set out_pwr = states('sensor.solarflow_1_output_power')|float(0) %} {% set normal_set = (soc <= (soc_off + 8) and vmin <= 3.02 and out_pwr > min_out) %} {% set hard_set = (soc <= (soc_off + 4) and vmin > 2.0 and vmin <= 2.95) %} {{ is_state('input_boolean.zendure_auto_mode','on')
+                 and is_state('input_boolean.zendure_calib_discharge_u1','off')
+                 and is_state('input_boolean.zendure_calib_mode_u1','off')
+                 and is_state('input_boolean.zendure_emergency_u1','off')
+                 and states('sensor.solarflow_1_status_raw')|upper not in ['UNAVAILABLE','FAULT','ERROR']
+                 and (normal_set or hard_set) }}
+        then:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.zendure_vguard_u1
+          - action: script.zendure_set_u1_outputlimit_zero
+      - if:
+          - condition: template
+            value_template: |
+              {% set vmin = states('sensor.solarflow_2_cell_min_vol')|float(99) %} {% set soc = states('sensor.solarflow_2_battery_level')|float(100) %} {% set out_pwr = states('sensor.solarflow_2_output_power')|float(0) %} {% set normal_set = (soc <= (soc_off + 8) and vmin <= 3.02 and out_pwr > min_out) %} {% set hard_set = (soc <= (soc_off + 4) and vmin > 2.0 and vmin <= 2.95) %} {{ is_state('input_boolean.zendure_auto_mode','on')
+                 and is_state('input_boolean.zendure_calib_discharge_u2','off')
+                 and is_state('input_boolean.zendure_calib_mode_u2','off')
+                 and is_state('input_boolean.zendure_emergency_u2','off')
+                 and states('sensor.solarflow_2_status_raw')|upper not in ['UNAVAILABLE','FAULT','ERROR']
+                 and (normal_set or hard_set) }}
+        then:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.zendure_vguard_u2
+          - action: script.zendure_set_u2_outputlimit_zero
+  - alias: 'Zendure: Sync Confirmed Output on Start'
+    id: zendure_sync_confirmed_on_start
+    mode: queued
+    max: 3
+    max_exceeded: silent
+    initial_state: true
+    triggers:
+      - trigger: homeassistant
+        event: start
+        id: start
+      - trigger: state
+        entity_id: input_boolean.zendure_runtime_writers_ready
+        to: 'on'
+        id: ready
+    actions:
+      - if:
+          - condition: template
+            value_template: '{{ trigger.id == ''start'' }}'
+        then:
+          - delay: 00:00:05
+      - repeat:
+          for_each: [1, 2, 3]
+          sequence:
+            - if:
+                - condition: template
+                  value_template: '{{ is_number(states(''sensor.solarflow_'' ~ repeat.item ~ ''_output_limit'')) and states(''input_number.zendure_confirmed_output_'' ~ repeat.item) not in [''unknown'',''unavailable''] }}'
+              then:
+                - variables:
+                    u: '{{ repeat.item }}'
+                    val: '{{ [[states(''sensor.solarflow_'' ~ u ~ ''_output_limit'') | int(0), 0] | max, 800] | min }}'
+                    dispatched: '{{ states(''input_number.zendure_last_dispatched_'' ~ u) | int(0) }}'
+                    desired: '{{ states(''input_number.zendure_last_sent_'' ~ u) | int(0) }}'
+                    pending_ts: '{{ state_attr(''input_datetime.zendure_output_pending_since_u'' ~ u,''timestamp'') | float(0) }}'
+                - action: input_number.set_value
+                  target:
+                    entity_id: '{{ ''input_number.zendure_confirmed_output_'' ~ u }}'
+                  data:
+                    value: '{{ val }}'
+                - if:
+                    - condition: template
+                      value_template: '{{ is_state(''input_boolean.zendure_auto_mode'',''on'') and dispatched == 0 and val > 0 }}'
+                  then:
+                    - action: input_number.set_value
+                      target:
+                        entity_id:
+                          - '{{ ''input_number.zendure_last_dispatched_'' ~ u }}'
+                          - '{{ ''input_number.zendure_last_sent_'' ~ u }}'
+                      data:
+                        value: '{{ val }}'
+                - if:
+                    - condition: template
+                      value_template: '{{ val == dispatched and pending_ts > 1 }}'
+                  then:
+                    - action: input_datetime.set_datetime
+                      target:
+                        entity_id: '{{ ''input_datetime.zendure_output_pending_since_u'' ~ u }}'
+                      data:
+                        datetime: '1970-01-01 00:00:00'
+                    - action: timer.cancel
+                      target:
+                        entity_id: '{{ ''timer.zendure_ack_retry_u'' ~ u }}'
+                - if:
+                    - condition: template
+                      value_template: '{{ is_state(''input_boolean.zendure_auto_mode'',''off'') and desired == 0 and val > 0 }}'
+                  then:
+                    - action: '{{ ''script.zendure_set_u'' ~ u ~ ''_outputlimit_zero'' }}'
+  - alias: 'Zendure: Season Manager'
+    id: zendure_season_manager_dual
+    initial_state: true
+    triggers:
+      - trigger: time
+        at: 04:00:00
+      - trigger: homeassistant
+        event: start
+    actions:
+      - variables:
+          season: '{{ ''winter'' if now().month >= 10 or now().month < 4 else ''summer'' }}'
+      - if:
+          - condition: template
+            value_template: '{{ states(''input_text.zendure_season_applied'') != season }}'
+        then:
+          - if:
+              - condition: template
+                value_template: '{{ not is_number(states(''input_number.zendure_conf_soc_off'')) or states(''input_number.zendure_conf_soc_off'') |
+                  float(0) != (20 if season == ''winter'' else 14) | float(0) }}'
+            then:
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.zendure_conf_soc_off
+                data:
+                  value: '{{ 20 if season == ''winter'' else 14 }}'
+          - if:
+              - condition: template
+                value_template: '{{ not is_number(states(''input_number.zendure_conf_soc_bypass'')) or states(''input_number.zendure_conf_soc_bypass'')
+                  | float(0) != (25 if season == ''winter'' else 16) | float(0) }}'
+            then:
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.zendure_conf_soc_bypass
+                data:
+                  value: '{{ 25 if season == ''winter'' else 16 }}'
+          - if:
+              - condition: template
+                value_template: '{{ not is_number(states(''input_number.zendure_conf_soc_emerg_start'')) or states(''input_number.zendure_conf_soc_emerg_start'')
+                  | float(0) != (10) | float(0) }}'
+            then:
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.zendure_conf_soc_emerg_start
+                data:
+                  value: '{{ 10 }}'
+          - if:
+              - condition: template
+                value_template: '{{ not is_number(states(''input_number.zendure_conf_soc_emerg_stop'')) or states(''input_number.zendure_conf_soc_emerg_stop'')
+                  | float(0) != (15 if season == ''winter'' else 13) | float(0) }}'
+            then:
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.zendure_conf_soc_emerg_stop
+                data:
+                  value: '{{ 15 if season == ''winter'' else 13 }}'
+          - if:
+              - condition: template
+                value_template: '{{ states(''input_text.zendure_season_applied'') != (season) | string }}'
+            then:
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.zendure_season_applied
+                data:
+                  value: '{{ season }}'
+  - alias: 'Zendure: Weekly Health Report'
+    id: zendure_weekly_report
+    triggers:
+      - trigger: time
+        at: '18:00:00'
+    conditions:
+      - condition: time
+        weekday:
+          - fri
+      - condition: template
+        value_template: |-
+          {% set ns = namespace(ok=true) %}
+          {% for u in [1,2,3] %}
+            {% if states('input_boolean.zendure_unit_disabled_u' ~ u) not in ['unknown','unavailable'] %}
+              {% if is_state('input_boolean.zendure_emergency_u' ~ u,'on') or is_state('input_boolean.zendure_vguard_u' ~ u,'on') or is_state('input_boolean.zendure_force_calib_u' ~ u,'on') or is_state('input_boolean.zendure_calib_discharge_u' ~ u,'on') or is_state('input_boolean.zendure_calib_mode_u' ~ u,'on') %}{% set ns.ok = false %}{% endif %}
+            {% endif %}
+          {% endfor %}{{ ns.ok }}
+    actions:
+      - action: script.turn_on
+        target:
+          entity_id: script.zendure_emergency_notify
+        data:
+          variables:
+            message: |-
+              ℹ️ *Zendure Wochenbericht*
+              {% for u in [1,2,3] %}{% if states('input_boolean.zendure_unit_disabled_u' ~ u) not in ['unknown','unavailable'] %}{% set ts = as_timestamp(states('input_datetime.zendure_last_full_charge_' ~ u), 0) %}{% set d = 0 if ts == 0 else ((as_timestamp(now()) - ts) / 86400) | int(0) %}Unit {{ u }}: {{ d }} Tage ({{ states('sensor.solarflow_' ~ u ~ '_cell_imbalance') }} V){{ '\n' }}{% endif %}{% endfor %}
+            recipients: !secret 'telegram_id1'
+        continue_on_error: true
+  - alias: 'Zendure: Monitoring'
+    id: zendure_monitoring_dual
+    initial_state: true
+    triggers:
+      - trigger: template
+        id: shelly_fail
+        value_template: |-
+          {% set s = states.sensor.zendure_grid_power %} {{ not (s is not none and s.state|upper not in ['UNAVAILABLE','UNKNOWN','NONE']
+                   and is_number(s.state)
+                   and state_attr('sensor.zendure_grid_power','source_fresh') | default(false) | bool) }}
+        for: 00:00:30
+      - trigger: template
+        id: shelly_ok
+        value_template: |-
+          {% set s = states.sensor.zendure_grid_power %} {{ s is not none and s.state|upper not in ['UNAVAILABLE','UNKNOWN','NONE']
+             and is_number(s.state)
+             and state_attr('sensor.zendure_grid_power','source_fresh') | default(false) | bool }}
+        for: 00:01:00
+      - trigger: state
+        entity_id: sensor.solarflow_1_status_raw
+        to: unavailable
+        for: 00:03:00
+        id: u1_offline
+      - trigger: state
+        entity_id: sensor.solarflow_2_status_raw
+        to: unavailable
+        for: 00:03:00
+        id: u2_offline
+      - trigger: state
+        entity_id: sensor.solarflow_3_status_raw
+        to: unavailable
+        for: 00:03:00
+        id: u3_offline
+      - trigger: template
+        id: u1_fault
+        value_template: '{{ states(''sensor.solarflow_1_status_raw'')|upper in [''FAULT'', ''ERROR''] }}'
+        for: 00:03:00
+      - trigger: template
+        id: u2_fault
+        value_template: '{{ states(''sensor.solarflow_2_status_raw'')|upper in [''FAULT'', ''ERROR''] }}'
+        for: 00:03:00
+      - trigger: template
+        id: u3_fault
+        value_template: '{{ states(''sensor.solarflow_3_status_raw'')|upper in [''FAULT'', ''ERROR''] }}'
+        for: 00:03:00
+    actions:
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: '{{ trigger.id == ''shelly_fail'' }}'
+            sequence:
+              - action: persistent_notification.create
+                data:
+                  title: ⚠️ Zendure Failsafe
+                  message: Netzdaten fehlen (Shelly offline). Grundlast aktiv.
+                  notification_id: sf_failsafe
+          - conditions:
+              - condition: template
+                value_template: '{{ trigger.id == ''shelly_ok'' }}'
+            sequence:
+              - action: persistent_notification.dismiss
+                data:
+                  notification_id: sf_failsafe
+          - conditions:
+              - condition: template
+                value_template: '{{ trigger.id in [''u1_offline'',''u2_offline'',''u3_offline''] }}'
+            sequence:
+              - variables:
+                  u: '{{ trigger.id[1] }}'
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.zendure_last_fault_event
+                data:
+                  value: '{{ now().isoformat() }}|u{{ u }}_offline|status={{ states(''sensor.solarflow_'' ~ u ~ ''_status_raw'') }}'
+              - action: script.turn_on
+                target:
+                  entity_id: script.zendure_emergency_notify
+                data:
+                  variables:
+                    message: '⚠️ *Zendure Warnung*: Unit {{ u }} ist seit 3 Minuten offline (unavailable).'
+                    title: 'Zendure U{{ u }} Offline'
+                    notification_id: 'zendure_offline_u{{ u }}'
+                continue_on_error: true
+          - conditions:
+              - condition: template
+                value_template: '{{ trigger.id in [''u1_fault'',''u2_fault'',''u3_fault''] }}'
+            sequence:
+              - variables:
+                  u: '{{ trigger.id[1] }}'
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.zendure_last_fault_event
+                data:
+                  value: '{{ now().isoformat() }}|u{{ u }}_fault|status={{ states(''sensor.solarflow_'' ~ u ~ ''_status_raw'') }}'
+              - action: script.turn_on
+                target:
+                  entity_id: script.zendure_emergency_notify
+                data:
+                  variables:
+                    message: '🚨 *Zendure Fehler*: Unit {{ u }} meldet Status {{ states(''sensor.solarflow_'' ~ u ~ ''_status_raw'') }}!'
+                    title: 'Zendure U{{ u }} Fault'
+                    notification_id: 'zendure_fault_u{{ u }}'
+                continue_on_error: true
+  - alias: 'Zendure Info: Intelligente Tagesprognose (10 Uhr)'
+    id: zendure_info_smart_forecast
+    description: Berechnet, ob und wann der Akku voll wird, und gibt passgenaue Verbrauchs-Empfehlungen.
+    mode: single
+    triggers:
+      - trigger: time
+        at: '10:00:00'
+    variables:
+      total_capacity_wh: '{% set ns = namespace(wh=0) %}{% for u in [1,2,3] %}{% if is_state(''input_boolean.zendure_unit_disabled_u'' ~ u,''off'') and states(''sensor.solarflow_'' ~ u ~ ''_status_raw'')|upper not in [''UNAVAILABLE'',''UNKNOWN'',''FAULT'',''ERROR'',''NONE'',''''] %}{% set ns.wh = ns.wh + (states(''input_number.zendure_conf_u'' ~ u ~ ''_capacity_wh'') | float(1920)) %}{% endif %}{% endfor %}{{ ns.wh if ns.wh > 0 else 3840 }}'
+      target_soc: 95
+      base_load_w: 180
+      soc: '{{ states(''sensor.solarflow_system_battery_level'') | float(-1) }}'
+      soc_valid: '{{ soc >= 0 }}'
+      missing_wh: |
+        {% if soc_valid %}
+          {{ [(((target_soc - soc) / 100) * total_capacity_wh), 0] | max }}
+        {% else %}
+          0
+        {% endif %}
+      forecast_left_kwh: '{{ states(''sensor.energy_production_today_remaining'') | float(0) }}'
+      forecast_left_wh: '{{ (forecast_left_kwh * 1000) | round(0) }}'
+      now_ts: '{{ as_timestamp(now()) }}'
+      sunset_ts: '{{ as_timestamp(state_attr(''sun.sun'', ''next_setting''), default=now_ts + 8*3600) }}'
+      hours_to_sunset: '{{ [((sunset_ts - now_ts) / 3600), 0.1] | max }}'
+      eff_sun_h: '{{ [hours_to_sunset * 0.7, 0.1] | max }}'
+      avg_pv_power_w: '{{ (forecast_left_wh / eff_sun_h) | float(0) }}'
+      net_avg_charge_w: '{{ [ (avg_pv_power_w - base_load_w), 0 ] | max }}'
+      peak_ts: '{{ as_timestamp(states(''sensor.power_highest_peak_time_today''), default=now_ts + 4*3600) }}'
+      peak_ts_safe: '{{ [peak_ts, now_ts] | max }}'
+      peak_time: '{{ peak_ts_safe | timestamp_custom(''%H:%M'') }}'
+      hours_to_peak: '{{ [((peak_ts_safe - now_ts) / 3600), 0] | max }}'
+      net_to_peak_wh: '{{ (net_avg_charge_w * hours_to_peak) | round(0) }}'
+      full_before_peak: '{{ (missing_wh > 0) and (net_to_peak_wh >= missing_wh) }}'
+      hours_to_full: |
+        {% if net_avg_charge_w > 50 %}
+          {{ missing_wh / net_avg_charge_w }}
+        {% else %}
+          99
+        {% endif %}
+      will_fill_today: |-
+        {% if hours_to_full < 99 %}
+          {{ forecast_left_wh > (missing_wh + (hours_to_full * base_load_w)) }}
+        {% else %}
+          false
+        {% endif %}
+      full_time: |
+        {% if (hours_to_full | float(99)) < 8 %}
+          {{ (now_ts + ((hours_to_full | float) * 3600)) | timestamp_custom('%H:%M') }}
+        {% else %}
+          später am Nachmittag
+        {% endif %}
+    conditions:
+      - condition: template
+        value_template: '{{ soc_valid and will_fill_today }}'
+      - condition: numeric_state
+        entity_id: sensor.solarflow_total_solar_input
+        above: 50
+      - condition: or
+        conditions:
+          - condition: state
+            entity_id: !secret 'zendure_person.id1'
+            state: home
+          - condition: state
+            entity_id: !secret 'zendure_person.id2'
+            state: home
+    actions:
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: '{{ full_before_peak }}'
+            sequence:
+              - action: script.turn_on
+                target:
+                  entity_id: script.zendure_emergency_notify
+                data:
+                  variables:
+                    message: |
+                      Der PV Speicher ({{ soc | round(0) }}%) wird heute um **{{ full_time }} Uhr** voll sein. 👉 **Großgeräte am besten um {{ full_time }} Uhr starten**.
+                      (Leistungs Peak ist um ca. {{ peak_time }} Uhr.)
+                    recipients: !secret 'telegram_id2'
+                continue_on_error: true
+          - conditions:
+              - condition: template
+                value_template: '{{ not full_before_peak }}'
+            sequence:
+              - action: script.turn_on
+                target:
+                  entity_id: script.zendure_emergency_notify
+                data:
+                  variables:
+                    message: |
+                      Die PV Energie reicht, um den Akku ({{ soc | round(0) }}%) heute bis {{ target_soc }}% zu laden. 👉 **Großgeräte am besten um {{ peak_time }} Uhr starten.**
+                    recipients: !secret 'telegram_id2'
+                continue_on_error: true
+  - alias: 'Zendure: Auto-Notstrom (UPS Ausfall)'
+    id: zendure_auto_notstrom_usv
+    description: Aktiviert Zendure Off-Grid via direktem MQTT-Publish (Bypass HA-Availability).
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: sensor.ups_status
+      - trigger: time_pattern
+        minutes: /5
+      - trigger: homeassistant
+        event: start
+        id: boot
+    actions:
+      - if:
+          - condition: template
+            value_template: '{{ trigger.id == ''boot'' }}'
+        then:
+          - wait_template: |
+              {{ 'online' in states('sensor.ups_status')|lower or
+                 'battery' in states('sensor.ups_status')|lower or
+                 'ob' in states('sensor.ups_status')|lower or
+                 'ol' in states('sensor.ups_status')|lower }}
+            timeout: 00:00:30
+            continue_on_timeout: false
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: |
+                  {% set ups = states('sensor.ups_status') | lower %}{% set ns = namespace(need=false) %}
+                  {% for u in [1,2,3] %}{% if states('input_text.zendure_gridoffmode_entity_u' ~ u) not in ['unknown','unavailable'] and states(states('input_text.zendure_gridoffmode_entity_u' ~ u)) | lower == 'off' %}{% set ns.need = true %}{% endif %}{% endfor %}
+                  {{ ('on battery' in ups or 'ob' in ups or 'discharging' in ups) and ns.need }}
+            sequence:
+              - repeat:
+                  for_each: [1, 2, 3]
+                  sequence:
+                    - if:
+                        - condition: template
+                          value_template: '{{ states(''script.zendure_dispatch_u'' ~ repeat.item ~ ''_gridoffmode'') not in [''unknown'',''unavailable''] }}'
+                      then:
+                        - action: '{{ ''script.zendure_dispatch_u'' ~ repeat.item ~ ''_gridoffmode'' }}'
+                          data:
+                            mode: Normal mode
+              - action: script.turn_on
+                target:
+                  entity_id: script.zendure_emergency_notify
+                data:
+                  variables:
+                    message: |
+                      🚨 *ACHTUNG: STROMAUSFALL!* Die USV meldet Netzverlust (On Battery). 🔌 Die Zendure Notstrom-Steckdosen wurden automatisch via MQTT **AKTIVIERT**.
+                    recipients: !secret 'telegram_id1'
+                continue_on_error: true
+          - conditions:
+              - condition: template
+                value_template: |
+                  {% set ups = states('sensor.ups_status') | lower %}{% set ns = namespace(need=false) %}
+                  {% for u in [1,2,3] %}{% if states('input_text.zendure_gridoffmode_entity_u' ~ u) not in ['unknown','unavailable'] and states(states('input_text.zendure_gridoffmode_entity_u' ~ u)) | lower == 'normal mode' %}{% set ns.need = true %}{% endif %}{% endfor %}
+                  {{ ('online' in ups or 'ol' in ups) and ns.need }}
+            sequence:
+              - repeat:
+                  for_each: [1, 2, 3]
+                  sequence:
+                    - if:
+                        - condition: template
+                          value_template: '{{ states(''script.zendure_dispatch_u'' ~ repeat.item ~ ''_gridoffmode'') not in [''unknown'',''unavailable''] }}'
+                      then:
+                        - action: '{{ ''script.zendure_dispatch_u'' ~ repeat.item ~ ''_gridoffmode'' }}'
+                          data:
+                            mode: 'Off'
+              - action: script.turn_on
+                target:
+                  entity_id: script.zendure_emergency_notify
+                data:
+                  variables:
+                    message: |
+                      ✅ *Netz wiederhergestellt*: USV ist wieder Online. Zendure Notstrom-Steckdosen wurden deaktiviert.
+                    recipients: !secret 'telegram_id1'
+                continue_on_error: true
+  - alias: 'Zendure: Emergency Continuity Reset on HA Start V212'
+    id: zendure_emergency_continuity_reset
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+    actions:
+      - repeat:
+          for_each: [1, 2, 3]
+          sequence:
+            - if:
+                - condition: template
+                  value_template: '{{ states(''input_boolean.zendure_unit_disabled_u'' ~ repeat.item) not in [''unknown'',''unavailable''] }}'
+              then:
+                - action: input_datetime.set_datetime
+                  target:
+                    entity_id:
+                      - '{{ ''input_datetime.zendure_emergency_goal_since_u'' ~ repeat.item }}'
+                      - '{{ ''input_datetime.zendure_emergency_pv_since_u'' ~ repeat.item }}'
+                      - '{{ ''input_datetime.zendure_emergency_good_since_u'' ~ repeat.item }}'
+                      - '{{ ''input_datetime.zendure_emergency_close_good_since_u'' ~ repeat.item }}'
+                      - '{{ ''input_datetime.zendure_low_soc_since_u'' ~ repeat.item }}'
+                      - '{{ ''input_datetime.zendure_natural_full_hold_start_u'' ~ repeat.item }}'
+                      - '{{ ''input_datetime.zendure_natural_balance_start_u'' ~ repeat.item }}'
+                      - '{{ ''input_datetime.zendure_top_hold_start_u'' ~ repeat.item }}'
+                      - '{{ ''input_datetime.zendure_drift_episode_started_u'' ~ repeat.item }}'
+                      - '{{ ''input_datetime.zendure_drift_last_sample_u'' ~ repeat.item }}'
+                  data:
+                    timestamp: 0
+  - id: zendure_output_diagnostic_auto_start
+    alias: Zendure Output Diagnostic Auto Start
+    initial_state: true
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: state
+        entity_id:
+          - input_boolean.zendure_non_delivery_blocked_u1
+          - input_boolean.zendure_non_delivery_blocked_u2
+          - input_boolean.zendure_non_delivery_blocked_u3
+        to: 'on'
+    actions:
+      - action: script.turn_on
+        target:
+          entity_id: script.zendure_capture_output_diagnostics
+  - id: zendure_output_diagnostic_finish
+    alias: Zendure Output Diagnostic Finish
+    initial_state: true
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data:
+          entity_id: timer.zendure_output_diagnostic_capture
+    actions:
+      - repeat:
+          for_each: [1, 2, 3]
+          sequence:
+            - if:
+                - condition: template
+                  value_template: '{{ states(''automation.zendure_diagnostic_mqtt_capture_u'' ~ repeat.item) not in [''unknown'',''unavailable''] }}'
+              then:
+                - action: automation.turn_off
+                  target:
+                    entity_id: '{{ ''automation.zendure_diagnostic_mqtt_capture_u'' ~ repeat.item }}'
+                  data:
+                    stop_actions: true
+                - event: zendure_output_diagnostic_sample
+                  event_data:
+                    unit: '{{ repeat.item }}'
+                    kind: complete
+                    received_at: '{{ as_timestamp(now()) }}'
+      - delay: 00:00:02
+      - action: persistent_notification.create
+        data:
+          title: 'Zendure: Output diagnostic report ready'
+          notification_id: zendure_output_diagnostic_report
+          message: |-
+            {% set ns = namespace(out={}) %}
+            {% for u in [1,2,3] %}
+              {% if states('sensor.zendure_output_diagnostic_u' ~ u) not in ['unknown','unavailable'] %}
+                {% set e = 'sensor.zendure_output_diagnostic_u' ~ u %}
+                {% set ns.out = dict(ns.out, **{'U' ~ u: {'state': states(e), 'control_snapshot': state_attr(e,'control_snapshot'), 'required_flags_missing': state_attr(e,'required_flags_missing'), 'readbacks': state_attr(e,'readbacks'), 'commands_seen': state_attr(e,'commands_seen')}}) %}
+              {% endif %}
+            {% endfor %}
+            {{ '```json\n' ~ (ns.out | to_json) ~ '\n```' }}
+  - id: zendure_unit_availability_manager
+    alias: 'Zendure: Unit Availability and Safe Handoff'
+    mode: queued
+    max: 6
+    max_exceeded: silent
+    triggers:
+      - trigger: homeassistant
+        event: start
+        id: startup
+      - trigger: state
+        entity_id:
+          - input_boolean.zendure_unit_disabled_u1
+          - input_boolean.zendure_non_delivery_blocked_u1
+          - input_boolean.zendure_manual_charge_u1
+          - input_boolean.zendure_force_calib_u1
+        id: u1
+      - trigger: state
+        entity_id:
+          - input_boolean.zendure_unit_disabled_u2
+          - input_boolean.zendure_non_delivery_blocked_u2
+          - input_boolean.zendure_manual_charge_u2
+          - input_boolean.zendure_force_calib_u2
+        id: u2
+      - trigger: state
+        entity_id:
+          - input_boolean.zendure_unit_disabled_u3
+          - input_boolean.zendure_non_delivery_blocked_u3
+          - input_boolean.zendure_manual_charge_u3
+          - input_boolean.zendure_force_calib_u3
+        id: u3
+    actions:
+      - if:
+          - condition: template
+            value_template: '{{ trigger.id == ''startup'' }}'
+        then:
+          - wait_template: '{{ is_state(''input_boolean.zendure_runtime_writers_ready'',''on'') }}'
+            timeout: 00:00:15
+            continue_on_timeout: true
+      - repeat:
+          for_each: [1, 2, 3]
+          sequence:
+            - if:
+                - condition: template
+                  value_template: '{{ states(''input_boolean.zendure_unit_disabled_u'' ~ repeat.item) not in [''unknown'',''unavailable''] and (not is_state(''input_boolean.zendure_unit_disabled_u'' ~ repeat.item,''off'') or is_state(''input_boolean.zendure_non_delivery_blocked_u'' ~ repeat.item,''on'')) and (trigger.id == ''startup'' or trigger.id == ''u'' ~ repeat.item) }}'
+              then:
+                - variables:
+                    u: '{{ repeat.item }}'
+                - action: input_boolean.turn_off
+                  target:
+                    entity_id: '{{ ''input_boolean.zendure_full_priority_u'' ~ u }}'
+                - action: script.zendure_clear_pending_transfer
+                - action: script.zendure_clear_balance_transaction
+                - action: '{{ ''script.zendure_clear_deferred_u'' ~ u }}'
+                - action: input_number.set_value
+                  target:
+                    entity_id: '{{ ''input_number.zendure_last_sent_'' ~ u }}'
+                  data:
+                    value: 0
+                - if:
+                    - condition: template
+                      value_template: '{{ not is_state(''input_boolean.zendure_unit_disabled_u'' ~ u,''off'') }}'
+                  then:
+                    - action: input_boolean.turn_off
+                      target:
+                        entity_id:
+                          - '{{ ''input_boolean.zendure_manual_charge_u'' ~ u }}'
+                          - '{{ ''input_boolean.zendure_force_calib_u'' ~ u }}'
+                    - action: '{{ ''script.zendure_emergency_owner_u'' ~ u }}'
+                      data:
+                        operation: tick
+                - if:
+                    - condition: template
+                      value_template: '{{ is_state(''input_boolean.zendure_auto_mode'',''on'') and is_state(''input_boolean.zendure_native_control_ready_u'' ~ u,''on'') }}'
+                  then:
+                    - action: '{{ ''script.zendure_set_u'' ~ u ~ ''_outputlimit_zero'' }}'
+                      data:
+                        source: unit_exclusion
+  - alias: 'Zendure: Bounded HTTP Boot & Critical Event Sync (2.0.6 / zenSDK)'
+    id: zendure_bounded_http_sync
+    mode: single
+    max_exceeded: silent
+    initial_state: true
+    triggers:
+      - trigger: homeassistant
+        event: start
+        id: boot
+      - trigger: time_pattern
+        minutes: /30
+        id: quiet_check
+      - trigger: state
+        entity_id:
+          - input_boolean.zendure_bypass_u1
+          - input_boolean.zendure_calib_mode_u1
+          - input_boolean.zendure_emergency_u1
+        to: 'on'
+        id: critical_u1
+      - trigger: state
+        entity_id:
+          - input_boolean.zendure_bypass_u2
+          - input_boolean.zendure_calib_mode_u2
+          - input_boolean.zendure_emergency_u2
+        to: 'on'
+        id: critical_u2
+      - trigger: state
+        entity_id:
+          - input_boolean.zendure_bypass_u3
+          - input_boolean.zendure_calib_mode_u3
+          - input_boolean.zendure_emergency_u3
+        to: 'on'
+        id: critical_u3
+    actions:
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: '{{ trigger.id == ''boot'' }}'
+            sequence:
+              - repeat:
+                  count: 4
+                  sequence:
+                    - delay: '{{ 2 if repeat.index == 1 else 10 if repeat.index == 2 else 25 if repeat.index == 3 else 45 }}'
+                    - repeat:
+                        for_each: [1, 2, 3]
+                        sequence:
+                          - if:
+                              - condition: template
+                                value_template: '{{ states(''script.zendure_http_sync_u'' ~ repeat.item) not in [''unknown'',''unavailable''] and (not is_number(states(''sensor.solarflow_'' ~ repeat.item ~ ''_battery_level'')) or not is_number(states(''sensor.solarflow_'' ~ repeat.item ~ ''_cell_min_vol'')) or not is_number(states(''sensor.solarflow_'' ~ repeat.item ~ ''_battery_temp_control'')) or not is_number(states(''sensor.solarflow_'' ~ repeat.item ~ ''_output_power'')) or not is_number(states(''sensor.solarflow_'' ~ repeat.item ~ ''_solar_input''))) }}'
+                            then:
+                              - action: '{{ ''script.zendure_http_sync_u'' ~ repeat.item }}'
+                              - delay: 00:00:02
+          - conditions:
+              - condition: template
+                value_template: '{{ trigger.id in [''critical_u1'',''critical_u2'',''critical_u3''] }}'
+            sequence:
+              - variables:
+                  u: '{{ trigger.id[-1] }}'
+              - if:
+                  - condition: template
+                    value_template: '{{ states(''script.zendure_http_sync_u'' ~ u) not in [''unknown'',''unavailable''] }}'
+                then:
+                  - action: '{{ ''script.zendure_http_sync_u'' ~ u }}'
+        default:
+          - repeat:
+              for_each: [1, 2, 3]
+              sequence:
+                - if:
+                    - condition: template
+                      value_template: '{{ states(''script.zendure_http_sync_u'' ~ repeat.item) not in [''unknown'',''unavailable''] and is_state(''input_boolean.zendure_unit_disabled_u'' ~ repeat.item,''off'') and (not is_number(states(''sensor.solarflow_'' ~ repeat.item ~ ''_battery_level'')) or (as_timestamp(now()) - as_timestamp(state_attr(''sensor.solarflow_'' ~ repeat.item ~ ''_mqtt_freshness'',''status_ts''), 0)) > 1800) }}'
+                  then:
+                    - action: '{{ ''script.zendure_http_sync_u'' ~ repeat.item }}'
+                    - delay: 00:00:02
+  - alias: 'Zendure: MQTT Discovery Unit Patcher'
+    id: zendure_mqtt_discovery_unit_patcher
+    mode: queued
+    max: 30
+    max_exceeded: silent
+    initial_state: true
+    triggers:
+      - trigger: mqtt
+        topic: homeassistant/number/+/config
+      - trigger: mqtt
+        topic: homeassistant/number/+/+/config
+    conditions:
+      - condition: template
+        value_template: >-
+          {% set p = trigger.payload_json if trigger.payload_json is defined and trigger.payload_json is mapping else {} %}
+          {% set seg = trigger.topic.split('/')[-2] | default('') %}
+          {% set prop = (seg.split('_')[-1] | lower) %}
+          {% set dc = (p.get('device_class') or p.get('dev_cla') or '') | string | lower %}
+          {% set unit = (p.get('unit_of_measurement') or p.get('unit_of_meas') or '') | string | trim %}
+          {{ p | length > 0
+             and prop in ['socset','minsoc','inversemaxpower','outputlimit','inputlimit','chargemaxlimit']
+             and dc in ['battery','power']
+             and unit in ['', 'none', 'None'] }}
+    actions:
+      - variables:
+          dc_val: '{{ (trigger.payload_json.get(''device_class'') or trigger.payload_json.get(''dev_cla'') or '''') | string | lower }}'
+          patched_unit: '{{ ''%'' if dc_val == ''battery'' else ''W'' }}'
+          patched_payload: |-
+            {% set p = trigger.payload_json %}
+            {% if 'unit_of_meas' in p and 'unit_of_measurement' not in p %}
+              {{ dict(p, unit_of_meas=patched_unit) | to_json }}
+            {% else %}
+              {{ dict(p, unit_of_measurement=patched_unit) | to_json }}
+            {% endif %}
+      - action: mqtt.publish
+        data:
+          topic: '{{ trigger.topic }}'
+          payload: '{{ patched_payload }}'
+          retain: true
+  - alias: 'Zendure: Dynamic Load-Volatility Bias Manager'
+    id: zendure_dynamic_bias_manager
+    mode: single
+    max_exceeded: silent
+    initial_state: true
+    triggers:
+      - trigger: state
+        entity_id:
+          - sensor.solarflow_house_load_stddev_60s
+          - input_boolean.zendure_conf_dynamic_grid_bias
+          - input_number.zendure_conf_dynamic_bias_max_boost
+      - trigger: time_pattern
+        seconds: /15
+    actions:
+      - variables:
+          now_ts: '{{ as_timestamp(now()) }}'
+          dyn_on: '{{ is_state(''input_boolean.zendure_conf_dynamic_grid_bias'',''on'') }}'
+          max_boost: '{{ [[states(''input_number.zendure_conf_dynamic_bias_max_boost'') | int(25), 0] | max, 60] | min }}'
+          cur_boost: '{{ states(''input_number.zendure_dynamic_bias_boost'') | int(0) }}'
+          peak_ts: '{{ state_attr(''input_datetime.zendure_dynamic_bias_peak_ts'',''timestamp'') | float(0) }}'
+          sd_raw: '{{ states(''sensor.solarflow_house_load_stddev_60s'') }}'
+          sd: '{{ sd_raw | float(0) if is_number(sd_raw) else 0.0 }}'
+          ramp_busy: |-
+            {% set t1 = state_attr('input_datetime.zendure_last_dispatch_ts_u1','timestamp') | float(0) %}
+            {% set t2 = state_attr('input_datetime.zendure_last_dispatch_ts_u2','timestamp') | float(0) %}
+            {% set t3 = state_attr('input_datetime.zendure_last_dispatch_ts_u3','timestamp') | float(0) %}
+            {{ is_state('input_boolean.zendure_transfer_pending','on')
+               or (t1 > 1 and (now_ts - t1) < 6)
+               or (t2 > 1 and (now_ts - t2) < 6)
+               or (t3 > 1 and (now_ts - t3) < 6) }}
+          raw_boost: '{{ 0 if (not dyn_on or sd < 8.0) else [max_boost, ((((sd * 0.8) | int(0)) // 5) * 5)] | min }}'
+          since_peak: '{{ (now_ts - peak_ts) if peak_ts > 1 else 999 }}'
+          next_boost: |-
+            {% if not dyn_on %}
+              0
+            {% elif cur_boost > max_boost %}
+              {{ max_boost }}
+            {% elif raw_boost > cur_boost %}
+              {{ cur_boost if (ramp_busy | bool) else raw_boost }}
+            {% elif raw_boost == cur_boost %}
+              {{ cur_boost }}
+            {% elif since_peak >= 30 %}
+              {{ [raw_boost, cur_boost - 5, 0] | max }}
+            {% else %}
+              {{ cur_boost }}
+            {% endif %}
+          touch_peak: '{{ dyn_on and ((raw_boost > 0 and raw_boost >= cur_boost and not (ramp_busy | bool)) or (next_boost < cur_boost and next_boost > 0)) }}'
+          peak_ts_next: '{{ (now_ts - 15) if (next_boost < cur_boost and next_boost > 0) else now_ts }}'
+      - if:
+          - condition: template
+            value_template: '{{ next_boost | int(0) != cur_boost | int(0) }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.zendure_dynamic_bias_boost
+            data:
+              value: '{{ next_boost | int(0) }}'
+      - if:
+          - condition: template
+            value_template: '{{ touch_peak }}'
+        then:
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: input_datetime.zendure_dynamic_bias_peak_ts
+            data:
+              timestamp: '{{ peak_ts_next }}'
+    trace:
+      stored_traces: 1
+  - alias: 'Zendure: Control Quality Monitor (Read-Only)'
+    id: zendure_control_quality_monitor
+    mode: single
+    max_exceeded: silent
+    initial_state: true
+    triggers:
+      - trigger: time_pattern
+        seconds: /10
+    actions:
+      - variables:
+          cq: |-
+            {% set auto_on = is_state('input_boolean.zendure_auto_mode','on') and is_state('input_boolean.zendure_runtime_writers_ready','on') %}
+            {% set g_raw = states('sensor.zendure_grid_power') %}
+            {% set g_ok = is_number(g_raw) and state_attr('sensor.zendure_grid_power','source_fresh') | default(false) | bool %}
+            {% set grid_w = g_raw | float(0) if g_ok else 0.0 %}
+            {% set eff_bias = states('sensor.zendure_effective_grid_bias') | float(states('input_number.zendure_conf_grid_bias') | float(10)) %}
+            {% set eff_hyst = state_attr('sensor.zendure_effective_grid_bias','effective_hysteresis_w') | float(states('input_number.zendure_conf_hysteresis') | float(10)) %}
+            {% set glim = [[states('input_number.zendure_conf_max_output') | int(1600), 0] | max, 2400] | min %}
+            {% set sum_cap = (states('input_number.zendure_effective_cap_u1') | int(0)) + (states('input_number.zendure_effective_cap_u2') | int(0)) + (states('input_number.zendure_effective_cap_u3') | int(0)) %}
+            {% set sum_disp = (states('input_number.zendure_last_dispatched_1') | int(0)) + (states('input_number.zendure_last_dispatched_2') | int(0)) + (states('input_number.zendure_last_dispatched_3') | int(0)) %}
+            {% set max_avail = [glim, sum_cap] | min %}
+            {% set spare = [max_avail - sum_disp, 0] | max %}
+            {% set err = grid_w - eff_bias %}
+            {% set low_lim = [eff_bias - eff_hyst, 0] | max %}
+            {% set hi_lim = eff_bias + eff_hyst %}
+            {% set capped_imp = (not auto_on) or max_avail <= 0 or (grid_w > hi_lim and spare < 15) %}
+            {% set capped_exp = (not auto_on) or (grid_w < low_lim and sum_disp <= 0) %}
+            {% set is_limited = (not g_ok) or capped_imp or capped_exp %}
+            {% set ch = 'L' if is_limited else ('+' if grid_w > hi_lim else ('-' if (grid_w < low_lim or grid_w < -5) else '0')) %}
+            {% set prev = states('input_text.zendure_control_quality_metrics') | from_json({}) %}
+            {% set prev_h = (prev.get('h', '') if prev is mapping else '') | string %}
+            {% set h = (prev_h + ch)[-18:] %}
+            {% set fn = namespace(last='', flips=0, slug=0, slug_dir='', stop_slug=false) %}
+            {% for c in h %}
+              {% if c in ['+','-'] %}
+                {% if fn.last in ['+','-'] and c != fn.last %}{% set fn.flips = fn.flips + 1 %}{% endif %}
+                {% set fn.last = c %}
+              {% endif %}
+            {% endfor %}
+            {% for c in (h | reverse) %}
+              {% if not fn.stop_slug %}
+                {% if fn.slug_dir == '' and c in ['+','-'] %}{% set fn.slug_dir = c %}{% set fn.slug = 1 %}
+                {% elif fn.slug_dir != '' and c == fn.slug_dir %}{% set fn.slug = fn.slug + 1 %}
+                {% else %}{% set fn.stop_slug = true %}{% endif %}
+              {% endif %}
+            {% endfor %}
+            {% set state_out = 'Battery Limited' if (is_limited and ((err | abs) > eff_hyst or not auto_on or not g_ok)) else ('Oscillating' if fn.flips >= 4 else ('Sluggish' if fn.slug >= 6 else 'Stable')) %}
+            {% set payload = ({'h': h, 'flips': fn.flips, 'slug': fn.slug, 'err': err | round(0), 'spare': spare | int(0)} | to_json)[:255] %}
+            {{ {'state': state_out, 'payload': payload} }}
+      - if:
+          - condition: template
+            value_template: '{{ states(''input_text.zendure_control_quality_state'') != cq.state }}'
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.zendure_control_quality_state
+            data:
+              value: '{{ cq.state }}'
+      - if:
+          - condition: template
+            value_template: '{{ states(''input_text.zendure_control_quality_metrics'') != cq.payload }}'
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.zendure_control_quality_metrics
+            data:
+              value: '{{ cq.payload }}'
+    trace:
+      stored_traces: 1
+recorder:
+  exclude:
+    entities:
+      - input_datetime.zendure_config_write_budget_ts_u1
+      - input_datetime.zendure_config_write_budget_ts_u2
+      - input_datetime.zendure_config_write_budget_ts_u3
+      - input_datetime.zendure_down_floor_dispatch_ts_u1
+      - input_datetime.zendure_down_floor_dispatch_ts_u2
+      - input_datetime.zendure_down_floor_dispatch_ts_u3
+      - input_datetime.zendure_drift_last_sample_u1
+      - input_datetime.zendure_drift_last_sample_u2
+      - input_datetime.zendure_drift_last_sample_u3
+      - input_datetime.zendure_last_any_publish_ts_u1
+      - input_datetime.zendure_last_any_publish_ts_u2
+      - input_datetime.zendure_last_any_publish_ts_u3
+      - input_datetime.zendure_last_dispatch_ts_u1
+      - input_datetime.zendure_last_dispatch_ts_u2
+      - input_datetime.zendure_last_dispatch_ts_u3
+      - input_datetime.zendure_output_pending_since_u1
+      - input_datetime.zendure_output_pending_since_u2
+      - input_datetime.zendure_output_pending_since_u3
+      - input_datetime.zendure_slow_export_last_sample
+      - input_datetime.zendure_write_budget_ts_u1
+      - input_datetime.zendure_write_budget_ts_u2
+      - input_datetime.zendure_write_budget_ts_u3
+      - input_number.zendure_config_write_tokens_u1
+      - input_number.zendure_config_write_tokens_u2
+      - input_number.zendure_config_write_tokens_u3
+      - input_number.zendure_dispatch_generation
+      - input_number.zendure_down_floor_generation_u1
+      - input_number.zendure_down_floor_generation_u2
+      - input_number.zendure_down_floor_generation_u3
+      - input_number.zendure_down_floor_target_u1
+      - input_number.zendure_down_floor_target_u2
+      - input_number.zendure_down_floor_target_u3
+      - input_number.zendure_drift_energy_wh_u1
+      - input_number.zendure_drift_energy_wh_u2
+      - input_number.zendure_drift_energy_wh_u3
+      - input_number.zendure_drift_last_power_u1
+      - input_number.zendure_drift_last_power_u2
+      - input_number.zendure_drift_last_power_u3
+      - input_number.zendure_drift_sample_seconds_u1
+      - input_number.zendure_drift_sample_seconds_u2
+      - input_number.zendure_drift_sample_seconds_u3
+      - input_number.zendure_pending_output_generation_u1
+      - input_number.zendure_pending_output_generation_u2
+      - input_number.zendure_pending_output_generation_u3
+      - input_number.zendure_unconfirmed_down_floor_u1
+      - input_number.zendure_unconfirmed_down_floor_u2
+      - input_number.zendure_unconfirmed_down_floor_u3
+      - input_number.zendure_write_tokens_u1
+      - input_number.zendure_write_tokens_u2
+      - input_number.zendure_write_tokens_u3
+      - input_text.zendure_pending_output_source_u1
+      - input_text.zendure_pending_output_source_u2
+      - input_text.zendure_pending_output_source_u3
+      - sensor.solarflow_1_mqtt_freshness
+      - sensor.solarflow_2_mqtt_freshness
+      - sensor.solarflow_3_mqtt_freshness
+      - input_datetime.zendure_native_status_seen_u1
+      - input_datetime.zendure_native_normal_since_u1
+      - input_number.zendure_non_delivery_attempts_u1
+      - input_number.zendure_non_delivery_target_u1
+      - input_datetime.zendure_native_status_seen_u2
+      - input_datetime.zendure_native_status_seen_u3
+      - input_datetime.zendure_native_normal_since_u2
+      - input_datetime.zendure_native_normal_since_u3
+      - input_number.zendure_non_delivery_attempts_u2
+      - input_number.zendure_non_delivery_attempts_u3
+      - input_number.zendure_non_delivery_target_u2
+      - input_number.zendure_non_delivery_target_u3
+      - sensor.zendure_output_diagnostic_u1
+      - sensor.zendure_output_diagnostic_u2
+      - sensor.zendure_output_diagnostic_u3
+      - timer.zendure_output_diagnostic_capture
+      - sensor.solarflow_1_native_calibration_diagnostic
+      - input_text.zendure_last_output_publish_u1
+      - sensor.solarflow_2_native_calibration_diagnostic
+      - sensor.solarflow_3_native_calibration_diagnostic
+      - input_text.zendure_last_output_publish_u2
+      - input_text.zendure_last_output_publish_u3
+      - sensor.solarflow_1_mqtt_freshness_output_power
+      - sensor.solarflow_1_mqtt_freshness_output_limit
+      - sensor.solarflow_1_mqtt_freshness_solar
+      - sensor.solarflow_1_mqtt_freshness_solar_p1
+      - sensor.solarflow_1_mqtt_freshness_solar_p2
+      - sensor.solarflow_1_mqtt_freshness_solar_p3
+      - sensor.solarflow_1_mqtt_freshness_solar_p4
+      - sensor.solarflow_1_mqtt_freshness_grid_input
+      - sensor.solarflow_1_mqtt_freshness_soc
+      - sensor.solarflow_1_mqtt_freshness_vmin
+      - sensor.solarflow_1_mqtt_freshness_vmax
+      - sensor.solarflow_1_mqtt_freshness_battery_temp
+      - sensor.solarflow_1_mqtt_freshness_hub_temp
+      - sensor.solarflow_1_mqtt_freshness_emerg_input_limit
+      - sensor.solarflow_1_mqtt_freshness_emerg_ac_mode
+      - sensor.solarflow_1_mqtt_freshness_emerg_bms_power
+      - sensor.solarflow_2_mqtt_freshness_output_power
+      - sensor.solarflow_3_mqtt_freshness_output_power
+      - sensor.solarflow_2_mqtt_freshness_output_limit
+      - sensor.solarflow_3_mqtt_freshness_output_limit
+      - sensor.solarflow_2_mqtt_freshness_solar
+      - sensor.solarflow_3_mqtt_freshness_solar
+      - sensor.solarflow_2_mqtt_freshness_solar_p1
+      - sensor.solarflow_3_mqtt_freshness_solar_p1
+      - sensor.solarflow_2_mqtt_freshness_solar_p2
+      - sensor.solarflow_3_mqtt_freshness_solar_p2
+      - sensor.solarflow_2_mqtt_freshness_solar_p3
+      - sensor.solarflow_3_mqtt_freshness_solar_p3
+      - sensor.solarflow_2_mqtt_freshness_solar_p4
+      - sensor.solarflow_3_mqtt_freshness_solar_p4
+      - sensor.solarflow_2_mqtt_freshness_grid_input
+      - sensor.solarflow_3_mqtt_freshness_grid_input
+      - sensor.solarflow_2_mqtt_freshness_soc
+      - sensor.solarflow_3_mqtt_freshness_soc
+      - sensor.solarflow_2_mqtt_freshness_vmin
+      - sensor.solarflow_3_mqtt_freshness_vmin
+      - sensor.solarflow_2_mqtt_freshness_vmax
+      - sensor.solarflow_3_mqtt_freshness_vmax
+      - sensor.solarflow_2_mqtt_freshness_battery_temp
+      - sensor.solarflow_3_mqtt_freshness_battery_temp
+      - sensor.solarflow_2_mqtt_freshness_hub_temp
+      - sensor.solarflow_3_mqtt_freshness_hub_temp
+      - sensor.solarflow_2_mqtt_freshness_emerg_input_limit
+      - sensor.solarflow_3_mqtt_freshness_emerg_input_limit
+      - sensor.solarflow_2_mqtt_freshness_emerg_ac_mode
+      - sensor.solarflow_3_mqtt_freshness_emerg_ac_mode
+      - sensor.solarflow_2_mqtt_freshness_emerg_bms_power
+      - sensor.solarflow_3_mqtt_freshness_emerg_bms_power
+      - input_datetime.zendure_delivery_demand_since_u1
+      - input_datetime.zendure_delivery_retry_since_u1
+      - input_datetime.zendure_delivery_demand_since_u2
+      - input_datetime.zendure_delivery_demand_since_u3
+      - input_datetime.zendure_delivery_retry_since_u2
+      - input_datetime.zendure_delivery_retry_since_u3
+      - input_boolean.zendure_physical_guard_requested
+      - script.zendure_physical_output_guard_worker
+      - input_text.zendure_allocation_memory
+      - input_text.zendure_allocation_diagnostic
+      - script.zendure_allocation_bookkeeping
+      - input_datetime.zendure_transfer_raise_effect_ts
+      - input_datetime.zendure_dynamic_bias_peak_ts
+      - input_number.zendure_dynamic_bias_boost
+      - input_text.zendure_control_quality_state
+      - input_text.zendure_control_quality_metrics
+      - input_number.zendure_bms_cutoff_flaps_u1
+      - input_number.zendure_bms_cutoff_flaps_u2
+      - input_number.zendure_bms_cutoff_flaps_u3
+      - input_datetime.zendure_bms_cutoff_first_flap_u1
+      - input_datetime.zendure_bms_cutoff_first_flap_u2
+      - input_datetime.zendure_bms_cutoff_first_flap_u3
