@@ -2779,8 +2779,41 @@
 #   through the 100W tier rather than jumping directly from 0W to the unrestricted ceiling.
 #
 # Changes V231 (2026-11-30):
-# - Add support for a third SolarFlow 800 device
-# - Split the current big .yaml file into several smaller .yaml files for easier maintining
+# - Split the monolithic YAML package into 4 core files (base, dispatch, balance, safety) + 3 independent per-unit files (zendure_u1/u2/u3.yaml)
+#   with auto-discovery for 1-, 2-, and 3-unit SolarFlow 800 Pro setups.
+# - Hotfix 1 (Boot Race): Switched zendure_clear_pending_transfer and zendure_clear_balance_transaction to mode: queued and delayed
+#   zendure_unit_availability_manager on HA start until runtime_writers_ready is ON so disabled units never abort bootstrap.
+# - Hotfix 2 (Dispatch Coalescing): Committed input_number.zendure_last_sent_1/2/3 before invoking per-unit output dispatchers in zendure_dispatch_output_pair
+#   and gated coalesce_latest on update_desired.
+#
+# Changes V232 (2026-12-01):
+# - Fixing some start up issues
+#
+# Changes V233 (2026-12-01):
+# - UNIFIED LOAD-VOLATILITY CONTROL (OPT-IN):
+#   * Added native 60s statistics sensor (sensor.solarflow_house_load_stddev_60s) on sensor.solarflow_house_load_measured to avoid inverter feedback loops.
+#   * Added input_boolean.zendure_conf_dynamic_grid_bias, input_number.zendure_conf_dynamic_bias_max_boost (default 35W),
+#     automation.zendure_dynamic_bias_manager (fast rise in 5W steps above 6W noise floor, 2-3 min step-down decay), and read-only sensor.zendure_effective_grid_bias.
+#   * Coupled mild deadband widening (up to +10W hysteresis, +8W min_change) with the lower deadband boundary locked >= 0W and full bypass for heavy
+#     export (<-30W) and safety zeros.
+# - READ-ONLY CONTROL QUALITY SENSOR:
+#   * Added sensor.zendure_control_quality and 10s rolling monitor classifying loop behavior as Stable, Oscillating, Sluggish, or Battery Limited.
+# - MQTT DISCOVERY UNIT PATCHER FIX:
+#   * Subscribed to both homeassistant/number/+/config and +/+/config, matched serial-prefixed properties via split('_')[-1], handled abbreviated
+#     dev_cla/unit_of_meas keys, and added chargeMaxLimit coverage.
+# - SOLAR-AWARE CALIBRATION DELAY:
+#   * Added opt-in input_boolean.zendure_conf_solar_calib_delay and input_number.zendure_conf_solar_calib_cutoff_hour (default 16:00) in
+#     zendure_natural_full_charge_tracker to defer AC calibration start when net remaining solar forecast covers 1.25x remaining battery kWh, while
+#     preserving all thermal, low-SoC, and vmax-gated chargeMaxLimit curves.
+# - BMS EARLY CUT-OFF DETECTION & CELL BALANCE MONITOR:
+#   * Added automation.zendure_calib_balance_monitor to snapshot start cell spread and report before/after mV delta on calibration completion.
+#   * Added automation.zendure_bms_early_cutoff_detector to recognize 3+ charging->standby/idle flaps within 30 min at 97-99% SoC and vmax>=3.45V
+#     as physically full and close calibration cleanly via the charge owner.
+# - IDLE-UNIT COHERENCE & 2.5s UPWARD SETTLING HOLD:
+#   * Treated settled idle 0W units as coherent on Firmware 2.0.6 and added a 2.5s upward settling hold in zendure_guard_layer to prevent double-counting
+#     in-flight ramp-ups while keeping export drops and >150W spikes instant.
+# - HEADER & CHANGELOG CLEANUP:
+#   * Stripped historical V204-V230 changelog comment blocks from the core YAML files and consolidated release notes into changelog.txt.
 #
 #
 # Beta:
