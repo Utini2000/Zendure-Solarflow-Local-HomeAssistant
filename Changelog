@@ -2815,6 +2815,45 @@
 # - HEADER & CHANGELOG CLEANUP:
 #   * Stripped historical V204-V230 changelog comment blocks from the core YAML files and consolidated release notes into changelog.txt.
 #
+# Changes V234 (2026-12-11):
+# - FIRMWARE 2.1.0 COMPATIBILITY, DISPLAY SENSORS & MQTT HARDENING:
+#   * Added read-only display sensors (sensor.solarflow_1/2/3_output_power_display and sensor.solarflow_total_output_display) with live source
+#     attribution (measured, confirmed_limit_warm, confirmed_limit_waking, confirmed_limit_zero) to mask Firmware 2.1.0 outputHomePower telemetry
+#     freezes on dashboards without altering raw safety telemetry.
+#   * Upgraded sensor.solarflow_house_load_measured to fall back to output_limit when outputHomePower lags behind an active dispatch, preventing
+#     phantom house-load spikes during rapid 2.1.0 command streams.
+#   * Switched normal positive outputLimit publishes in zendure_wire_publish_u1/u2/u3 to QoS 0 (keeping QoS 1 for 0W, safety zeros, and config
+#     writes) and raised zendure_dispatch_u1/u2/u3_output queue capacity to max: 12 (max_exceeded: silent).
+#   * Added settled-target cleanup (clear_settled) and dropped-upward reconciliation (dropped_up_reconcile) in zendure_output_ack_recovery,
+#     deduplicated export_immediate_reassert while the fast loop is mid-cut (<3s), and suppressed false ACK-pending alerts when 0/0/0W is settled.
+#   * Hardened zendure_http_sync_u1/u2/u3 JSON parsing and error logging for zenSDK / Firmware 2.1.0 local API, and filtered bogus 0% electricLevel
+#     glitches when cell voltage or prior SoC proves the pack is not empty.
+# - FAST-LOOP DYNAMICS, PULSED-LOAD STABILITY & ADAPTIVE BOOSTER WAKE:
+#   * Added adaptive Pass 3 booster wake hold-off (input_datetime.zendure_booster_need_since) in zendure_guard_layer: delays waking a resting 0W
+#     unit for small 30-250W top-ups by 5s during steady load or 15s during pulsed load (house_load_stddev_60s >= 150W), bypassing immediately on
+#     cap-drop overrides, deficits >250W, or cold-starts.
+#   * Added BMS-gated cold_wake ramp modeling (up_win=18s; up_dead=6.5s only while BMS draw <=15W and PV <20W, dropping back to 2.0s as soon as
+#     BMS wakes) to prevent double-raises on Firmware 2.1.0 slow cold-starts with zero regression on 2.0.5 or faster future firmware.
+#   * Added Pass 0 fast 0W hardware shutoff and proportional parallel ramp-down for >=150W drops across 2+ active inverters, backdated down-floor
+#     decay (200 W/s to 0W, 75 W/s non-zero), and meter-aware raise/trim settling holds.
+#   * Tuned zendure_dynamic_bias_manager (default max_boost 25W, 8W noise floor, 0.8x slope, 30s peak hold / 15s step-down decay, ramp_busy guard
+#     against self-induced boost, and coupled +5W hysteresis / +4W min_change).
+# - WINTER COLD-WEATHER, RESERVE & CHARGING PROTECTION:
+#   * Added cool-discharge temperature caps (10-11.9C -> 300W+0.9*PV, 12-14.9C -> 450W+0.9*PV) with upward hysteresis and sub-zero AC preheating
+#     support (200W heater allowance below 0C / active heater) in zendure_emergency_owner_u1/u2/u3 and charge_temperature_cap.
+#   * Added 0C (+1.5C), 4-5C (+1C), and 10C (+2C post-heater) upward anti-chatter hysteresis on chargeMaxLimit alongside vmax-gated top-charge
+#     tapering (3.38V -> 400W, 3.40-3.42V -> 200W, 3.45V -> 100W) with ratchet protection.
+#   * Fixed post-reserve dark discharge loop in zendure_bypass_latch_manager (requiring PV >=30W at >=3.28V or PV >=100W at >=3.25V for 8h after
+#     reserve_reached to clear vmin_early_stop) and capped reserve_target_soc at +10% when reserve starts above soc_emerg_stop.
+#   * Added zendure_disabled_unit_low_reserve_notify (2-stage low-SoC and critical-voltage alert for manually disabled units).
+# - SURPLUS LOAD TRIGGER & LEFTOVER PEER AC CHARGING:
+#   * Added automation.zendure_surplus_manager and binary_sensor.zendure_surplus_load_ready to latch verified PV surplus headroom for external
+#     consumers (input_boolean.zendure_surplus_consumer_active, configurable grace period) and route leftover full-unit surplus into lower-SoC
+#     peers (input_boolean.zendure_conf_surplus_peer_charge) with thermal/voltage guards, 50W stepping, and feedforward donor trim on load spikes.
+# - RECORDER & BOOTSTRAP HYGIENE:
+#   * Excluded all new high-frequency internal timestamps, boost/surplus/booster helpers, and diagnostic entities from recorder and added boot
+#     resets in zendure_runtime_write_guards_bootstrap.
+#
 #
 # Beta:
 # - Implement binary_sensor.solarflow_pv_curtailment_suspected which is enabled when a surplus of sunlight pv energy that isn't being used is expected:
