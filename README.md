@@ -1,7 +1,7 @@
 # What is it
 This Home Assistant package provides **advanced, local control** for the Zendure SolarFlow system — optimized for **Hyper 2000** and **800 Pro** models.
 
-It focuses on maximizing battery lifespan and achieving near-perfect zero‑export by leveraging local communication and smart balancing between two units.
+It focuses on maximizing battery lifespan and achieving near-perfect zero‑export by leveraging local communication and smart balancing between up to three units.
 
 ✅ Also compatible with a **single unit**.  
 🔒 **Completely local** - no internet access required.  
