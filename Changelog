@@ -2347,7 +2347,7 @@
 #   both affected control paths use the matching calendar-season fallback.
 # - No down-floor release rule, controller timing, grid bias, write budget, MQTT publication boundary, calibration rule or safety limit changed.
 #
-# Changes V212 (2026-10-26):
+# Changes V212 (26.10.2026):
 # - Verified per-unit emergency lifecycle, separate from the unchanged fast regulator.
 # - An MQTT write is only a request: fresh AC-mode/InputLimit readback and fresh BMS charging direction/power distinguish configuration ACK from charging effect.
 # - One initial attempt plus at most three 60s-spaced retries per missing-effect episode; persistent warning and output interlock after exhaustion, passive
@@ -2364,7 +2364,7 @@
 # - This file REPLACES V211; never load both. Existing secrets are reused.
 # - Static validation is not a hardware/firmware acceptance test.
 #
-# Changes V213 (2026-11-02):
+# Changes V213 (02.11.2026):
 # - ONE CHARGE OWNER: reserve recovery and top-charge maintenance share the verified per-unit session lifecycle. Protection can preempt every maintenance phase;
 #   the 12:00-19:59 economy window never blocks protective reserve recovery.
 # - TOP-CHARGE FIRST: overdue/full-reference and credible drift requests no longer start an automatic deep discharge. Device-specific deep learning is not
@@ -2390,7 +2390,7 @@
 # - Added actual sensor-render tests with numeric strings, threshold boundaries, import/export and unavailable/stale data, plus an audit for raw-state negation.
 #
 # Changes V214.0 to V214.12:
-# Changes V214 (2026-11-02):
+# Changes V214 (02.11.2026):
 # - NATIVE CALIBRATION OWNER: socStatus=1 suspends routine writes only for that unit.
 #   The four MQTT publication boundaries recheck ownership; queued sessions and retries are invalidated without sending a reset or 0W to the calibrating unit.
 # - VERIFIED RESUME: missing native status pauses writes. Explicit normal status
@@ -2408,13 +2408,13 @@
 # - Replace the old package; never load V213.2 and V214 together. New native status
 #   support must be commissioned on the real device. No firmware arbitration or unconditional zero-export guarantee is inferred from a software simulation.
 #
-# Changes V214.1 (2026-11-02):
+# Changes V214.1 (02.11.2026):
 # - MQTT STATUS COMPATIBILITY: accept the bridge's observed socStatus=idle as inactive calibration (internal 0), alongside 0/normal, for both units.
 # - Active 1/calibrating still suspends writes. Unknown/offline/invalid payloads remain unverified and cannot release control or a calibration ownership latch.
 # - The existing 15s stable normal/live-telemetry resume is retained. No additional subscriptions, polling, publications or changed writer budgets are introduced.
 # - All V214 and V213.2 protections remain. Use the existing U1/U2 serial mapping when assigning the two socStatus readback topic secrets; do not swap units.
 #
-# Changes V214.2 (2026-11-02):
+# Changes V214.2 (02.11.2026):
 # - STARTUP RECOVERY FIX: an import recovery attempt waits for verified SmartMode. Its timestamp is recorded only after a positive ACK-recovery MQTT publication;
 #   a cancelled or rejected command no longer consumes the recovery opportunity.
 # - READY HANDOFF: SmartMode-ready events wake the recovery observer. Unchanged restored limits no longer strand a valid target after an early rejected write.
@@ -2423,7 +2423,7 @@
 # - DIAGNOSTICS: distinguish SmartMode verification, non-delivery retry pause and the existing near-empty discharge cap from the generic freigegeben state.
 # - All V214.1 native-calibration ownership, idle parsing, safety checks, secrets, writer spacing and token budgets remain. No added device polling/subscriptions.
 #
-# Changes V214.3 (2026-11-03):
+# Changes V214.3 (03.11.2026):
 # - MEASURED TOTAL: the existing solarflow_system_total_output entity now uses actual output only. Stale data becomes unavailable; no 100W limit fallback.
 # - PASSIVE DIAGNOSIS: non-delivery starts a 45s capture of existing MQTT messages for both units. It records raw restrictions, observed set commands and the
 #   controller snapshot, then unsubscribes and creates one local JSON report.
@@ -2431,7 +2431,7 @@
 #   device polling, automatic retry, reset, charge or discharge commands are added.
 # - Existing V214.2 control scripts and automations are unchanged. This diagnostic build fixes the aggregate display; it does not claim to fix physical delivery.
 #
-# Changes V214.4 (2026-11-03):
+# Changes V214.4 (03.11.2026):
 # - VOLTAGE LATCH FIX: valid cell voltage below 3.12V now latches PV-only protection regardless of the reported SoC. The former SoC-Off+8 ceiling
 #   no longer permits the observed 32%-SoC / 100W / 0W restart loop.
 # - RESTART CONTINUITY: voltage latch and reason restore together after HA restart. A voltage latch also survives Auto OFF; Auto OFF still stops output.
@@ -2446,7 +2446,7 @@
 # - Measured-only total, firmware-calibration handoff, export protections, charging ownership, per-unit topics, write budgets and cross-charge policy
 #   are retained. This does not identify or clear U1's device-reported error.
 #
-# Changes V214.5 (2026-11-03):
+# Changes V214.5 (03.11.2026):
 # - MANUAL TO FULL: separate U1/U2 manual-charge switches request a managed charge to reported 100% at any hour. No deep discharge or full-hold/balance
 #   maintenance is requested. OFF cancels; at full the request turns OFF.
 # - SHARED SAFETY: manual charging uses the existing session owner, temperature caps, near-full taper, telemetry checks, physical-effect retries and verified
@@ -2459,7 +2459,7 @@
 # - Existing 30s watchdogs handle both manual requests; helper/full/readiness events provide immediate wake-ups. No polling, MQTT topic, subscription,
 #   secret, publication site or write-budget increase. All V214.4 fixes retained.
 #
-# Changes V214.6 (2026-11-03):
+# Changes V214.6 (03.11.2026):
 # - VOLTAGE POLICY: above SoC-Off+8, a valid cell-voltage dip below 3.12V now latches reduced discharge (50W AC allowance plus 90% of fresh PV), rather
 #   than an indefinite PV-only lockout. The 50W limit remains through voltage rebounds; normal power returns after fresh >=3.20V recovery for 60s.
 # - CRITICAL/NEAR-EMPTY STOPS: the existing <=3.00V critical condition now also blocks the fast/final writers and latches at every SOC. Existing SOC stops
@@ -2473,7 +2473,7 @@
 #   ownership, temperature guards and zero-delivery interlocks are unchanged. These controller parameters are not manufacturer-certified cell limits;
 #   offline checks cannot guarantee physical battery health or zero damage.
 #
-# Changes V214.7 (2026-11-04):
+# Changes V214.7 (04.11.2026):
 # - MANUAL AC START FIX: existing PV/battery charging can no longer skip the manual AC setup. Both units require current-session matching mode/limit
 #   readbacks, or actual AC charging plus proof that this session published the requested Input mode and charging limit.
 # - PHYSICAL VERIFICATION: PV charging remains usable after confirmed AC setup. Actual AC charging with delayed readbacks remains accepted after
@@ -2487,7 +2487,7 @@
 # - U1's reported Input mode/800W without measured charging is not resolved by this software fix. Native error details still need to be identified.
 #   Offline validation cannot certify fault-free physical device operation.
 #
-# Changes V214.8 (2026-11-04):
+# Changes V214.8 (04.11.2026):
 # - ACTIVE-UNIT RAMP FIX: a unit with an effective output cap of 0W no longer contributes its low SOC to the shared 100W upward-step limit. A healthy
 #   peer can resume normal regulation after charging without being slowed by the blocked unit's SOC.
 # - Existing low-SOC ramping remains when a unit with available output is below 25%. Per-unit caps, the system limit, peer uncertainty reservation,
@@ -2496,7 +2496,7 @@
 #   charging and MQTT-spacing fixes are retained.
 # - This does not clear U1's native error, explain the inconsistent native BatVolt reading, or establish the cause of all remaining grid deviations.
 #
-# Changes V214.9 (2026-11-04):
+# Changes V214.9 (04.11.2026):
 # - FAST-LOOP CPU: the existing 233-value control calculation now runs in one native template render instead of 232 separate renders. Decisions remain
 #   per-execution; final generation, freshness and MQTT safety checks remain.
 # - MQTT PROCESSING: each received payload is decoded and validated once. Output-report interval history is cached between output-power messages;
@@ -2511,7 +2511,7 @@
 #   are retained, together with V214.7/V214.8's charging and active-unit fixes.
 # - This is an offline-validated performance cleanup; CPU/UI improvement still needs measurement on the Home Assistant Green.
 #
-# Changes V214.10 (2026-11-04):
+# Changes V214.10 (04.11.2026):
 # - PROFILED CPU FIX: MQTT receipt/freshness data is split by field. A report updates its own small internal sensor, instead of rendering every field
 #   and waking unrelated consumers. Topics and device polling are unchanged; all timestamp/report consumers are migrated to the matching field sensor.
 # - Internal freshness attribute locations change; the base freshness sensor now carries status only. Existing public SOC/power/temperature entities,
@@ -2531,7 +2531,7 @@
 #   no new MQTT topics, subscriptions, polls or periodic trigger frequencies.
 # - Offline regression and profile-derived event-count checks do not certify live hardware operation or a particular CPU reduction on the Green.
 #
-# Changes V214.11 (2026-11-05):
+# Changes V214.11 (05.11.2026):
 # - UNIT EXCLUSION: separate persistent U1/U2 switches exclude a unit from allocation, full-priority, balancing and managed charging. Switch ON means
 #   excluded; OFF means enabled. New installations default to enabled.
 # - NON-DELIVERY FIX: a latched non-delivering unit is no longer repeatedly counted as available capacity. Stale positive work is cancelled through a
@@ -2546,7 +2546,7 @@
 #   No new device topics, polling or faster periodic loops are introduced.
 # - Offline checks cover these interactions; live hardware response still needs observation. Hardware faults and inaccurate native SOC are not repaired by YAML.
 #
-# Changes V214.12 (2026-11-07):
+# Changes V214.12 (07.11.2026):
 # - EXPORT SETTLING FIX: newer grid readings can no longer turn older output feedback from an unfinished reduction into fictitious household demand.
 #   Increases during settling are bounded by measured import beyond the deadband. Reductions and genuine load changes remain responsive.
 # - LIVE MQTT GUARD: the same unsettled-reduction permission is checked again immediately before a positive output publication, after existing waits.
@@ -2558,7 +2558,7 @@
 #   retained. No new polling or cross-charge prevention is introduced.
 # - Validation is offline YAML/template and simulated-action testing; actual hardware timing and native SOC reporting still require observation.
 #
-# Changes V214.13 (2026-11-08):
+# Changes V214.13 (08.11.2026):
 # - EFFICIENCY STAGING: moderate demand normally runs on one healthy inverter. Initial thresholds are 650W single-unit keep and 500W / 60s consolidation;
 #   current permitted caps always win. Lead selection considers PV, usable SOC and estimated battery discharge, with sustained qualification/residence.
 # - PV/FAIRNESS: retain two-unit allocation for competing material PV, insufficient storage headroom or Full Priority. Discharge estimates skip stale data
@@ -2570,7 +2570,7 @@
 # - GREEN LOAD: accounting runs on existing balancer events, at most every 25s. Internal memory/diagnostics are Recorder-excluded; no faster loops or new polls.
 # - Still two configured units. Offline validation does not establish live response or measured energy savings.
 #
-# Changes V215 (2026-11-08):
+# Changes V215 (08.11.2026):
 # - PHYSICAL HANDOFF: opposing reallocations below the system ceiling also require an owned lower-before-raise transaction when fresh measured import cannot
 #   fund the increase. Pending rises remain reserved; release rechecks physical/meter freshness, generation, caps and headroom at the MQTT boundary.
 # - SECOND-INVERTER START: retain the existing supplier's permitted output and add the required peer share, minimum 30W. A 640W -> 680W demand normally becomes
@@ -2620,7 +2620,7 @@
 # These are starting parameters, not universal optimums or full U3 support.
 # END THREE-UNIT MIGRATION CONTRACT
 #
-# Changes V216 (2026-11-08):
+# Changes V216 (08.11.2026):
 # - READY CAPACITY FIRST: when higher demand starts a second inverter, use an already delivering unit's permitted spare capacity first. A settled 300+0W
 #   -> 900W request may become 800+100W instead of 300+600W, for ordinary and fast increases in either direction.
 # - BOUNDED PREFERENCE: require >=50W useful shift, >=30W second-unit share, fresh post-command physical tracking, normal spacing and sufficient write tokens
@@ -2632,7 +2632,7 @@
 # - HISTORY: 28 trends cover 1050.7h without overlap. Screening found 51 opportunities; ideal replay found 281 useful starts among 2215 second-stage increases.
 #   These are opportunity counts, not measured startup/energy savings. Still two units; U3 must rank all eligible feeders and reserve every peer/PV/pending rise.
 #
-# Changes V217 (2026-11-08):
+# Changes V217 (08.11.2026):
 # - MQTT COMMIT OWNERSHIP: start queued final writers independently and wait for completion. Restarting a caller no longer cancels published-command accounting;
 #   last-dispatched power/timestamp commit immediately after publication. Live intent/generation/cap checks, budgets and priority safety-zero remain.
 # - LOW-LOAD CONSOLIDATION: small grid corrections no longer restart the 60s qualification. Require fresh grid within 30W of bias and settled physical output;
@@ -2644,7 +2644,7 @@
 # - CONTINUATION/GREEN: one continuation worker at a time, existing retries and a 90s maximum-age backstop. Event-driven writer waits are capped at 15s.
 #   No new sensors, helpers, polls, subscriptions, faster triggers or larger budgets. Two units remain; offline cancellation tests do not certify firmware timing.
 #
-# Changes V218 (2026-11-08):
+# Changes V218 (08.11.2026):
 # - HANDOFF OWNERSHIP: arm lower-first transfer/recovery timers before lowering either unit. A restarted caller cannot strand a committed reduction; continuation
 #   retries a missing/deferred lower through the serialized writer and releases the raise only after publication and fresh physical import funding.
 # - PLANNED ZERO: preserve the transfer while its intended 0W stop is physically confirmed. Both legs remain owned; new faults, invalid data, export or material
@@ -2656,7 +2656,7 @@
 # - No new helpers, sensors, subscriptions, faster triggers or larger budgets. Retain 650/500W staging, 60/300/900s timing, charging/taper and exclusion/native guards.
 #   Two units remain; the migration contract applies to every future peer. Offline overlap/cancellation tests do not guarantee firmware timing or zero export.
 #
-# Changes V219 (2026-11-09):
+# Changes V219 (09.11.2026):
 # - HANDOFF FEEDBACK: expected temporary import is bounded by the owner's original raising increment, including unpublished/undelivered phases. A newer meter
 #   sample no longer cancels the transfer merely because lowering feedback arrives later. Export, excess import, changed caps and faults can still preempt.
 # - PHYSICAL COMPLETION: retain ownership after the raise publishes until both legs track their targets and a fresh grid report follows receiving-unit output.
@@ -2681,7 +2681,7 @@
 # - Extend the ONE shared active-set/lead decision, qualification cache and
 #   allocation diagnostic; do not add an independent third-unit balancing loop.
 #
-# Changes V220 (2026-11-09):
+# Changes V220 (09.11.2026):
 # - TRANSFER MQTT FIX: restore !secret tags on both outputHomePower continuation triggers. Transfers receive real physical MQTT feedback instead of relying
 #   only on the 2s retry timer with permanently false payload-valid flags.
 # - ZERO OWNERSHIP: normal final writers arm zero-delivery holds only for explicit safety zeros. Routine consolidation/handoff stops retain physical down-floor
@@ -2693,12 +2693,12 @@
 # - GENTLER STAGING: change single-inverter keep/return from 650/500W to 450/350W across fast control, slow balancing and bookkeeping. Loads above 450W share
 #   both units to reduce voltage sag and thermal stress while retaining single-inverter operation at light loads.
 #
-# Changes V221 (2026-11-11):
+# Changes V221 (11.11.2026):
 # - LIVE MQTT ZERO RACE: while Auto is ON, a new live_mqtt_zero_start episode requires Last-Dispatched already at 0W for >=15s and no active transfer,
 #   pair/per-unit dispatcher or final wire governor. A zero echo during wire spacing or immediately after publication can no longer clear transfer ownership
 #   before pending metadata commits or supersede a slow-balance consolidation.
 #
-# Changes V222 (2026-11-14):
+# Changes V222 (14.11.2026):
 # - EMPTY-CELL DRIFT PROTECTION: vmin <=3.10V immediately latches strict PV-only output at any reported SOC across fast control, physical/final guards and
 #   diagnostics. The former 50W battery allowance remains only for 3.10V < vmin <3.12V above soc_off+8, preventing drifted SOC from permitting deeper discharge.
 # - AUTO-CALIBRATION: a <=3.10V stop with SOC >=soc_off+8 queues force_calib for the next 12:00-20:00 window. This request is refined by V223's resting check.
@@ -2706,7 +2706,7 @@
 # - CAP STABILITY: use validated PV evidence instead of a separate 15s raw-PV timeout for voltage derating. Quantize PV-assisted low-SOC/voltage caps to 5W,
 #   avoiding oscillation on slower steady-PV reports and repeated helper updates from 1W solar changes.
 #
-# Changes V223 (2026-11-14):
+# Changes V223 (14.11.2026):
 # - CONFIRMED SAG/DRIFT: keep immediate <=3.10V PV-only protection, but replace routine instant calibration requests with a 2-minute check after battery draw
 #   falls to <=20W. Qualifying sag is <=3.10V at SOC >=soc_off+15, <=3.08V, or <=3.10V with >=60mV spread above soc_off; resting <3.15V or >=60mV queues calibration.
 # - DEEP-SAG RESERVE: confirmed resting <=3.05V, or <=3.08V outside the calibration window with PV <150W, also requests verified Emergency Reserve.
@@ -2718,7 +2718,7 @@
 # - VOLTAGE-GATED TAPER: permit 800W while vmax <3.38V; 400W at SOC >=99% / vmax >=3.38V; 200W at >=98% / >=3.42V or >=99% / >=3.40V;
 #   100W at >=99% / >=3.45V. Reported 98-99% alone no longer starves a physically underfilled battery of calibration power.
 #
-# Changes V224 (2026-11-15):
+# Changes V224 (15.11.2026):
 # - FIRMWARE 2.0.6 DELTA-MQTT: support App 3.0.21 / zenSDK report-on-change, retain:false telemetry. Remove 300s expiry from status/BMS sensors, gate BMS power
 #   by active packState and seed per-field freshness from restored valid states at HA startup. Idle 0W/stationary values no longer expire or deadlock recovery.
 # - STATIONARY EVIDENCE: retain valid temperature/status/SOC/voltage and steady power while online; remove temperature expiry ticks and the <=20s cell-voltage
@@ -2727,7 +2727,7 @@
 #   accepts already-ON firmware that does not echo an unchanged ON value.
 # - Retains per-field MQTT isolation without extra MQTT triggers or template fan-out. No shorter writer spacing or broader physical ACK acceptance is introduced.
 #
-# Changes V226 (2026-11-16):
+# Changes V226 (16.11.2026):
 # - TEMPLATE FIXES: define since_dispatch before zero_new_episode in both output-ACK automations. Round integrated drift Wh to four decimals and explicitly cast
 #   to float before max comparisons, preventing undefined-variable errors and scientific-notation string/int failures.
 # - HANDOFF FUNDING: add 20W deadband tolerance and clamp the released target to measured import headroom. Small household-load dips during inverter ramp-down
@@ -2737,7 +2737,7 @@
 # - HTTP STATE SYNC: add zendure_u1_ip / zendure_u2_ip secrets and bounded GET /properties/report sync scripts. Seed local MQTT state on staggered boot with
 #   three completeness-checked retries, critical voltage/ACK-timeout events and >15-minute MQTT silence, supporting quiet 2.0.6 telemetry without rapid polling.
 #
-# Changes V227 (2026-11-17):
+# Changes V227 (17.11.2026):
 # - CONFIGURABLE SYSTEM LIMIT: raise max_output helper maximum and all companion clamps/fallbacks to 1600W. Two 800W units can now use a user-selected
 #   1600W ceiling directly from the helper; the configured system limit remains authoritative.
 # - RESTART PREFERENCES: remove the forced failsafe_watt initial/startup reset and calib_isolation initial:false. HA now restores the user's failsafe power
@@ -2746,7 +2746,7 @@
 # - ENERGY AVAILABILITY: seed restored solar timestamps/reports at startup and relax 180s accounting/measured-power age cutoffs while online. Quiet 0W firmware
 #   2.0.6 units no longer make solar-yield or battery-in/out integration totals unavailable solely because unchanged values were not republished.
 #
-# Changes V228 (2026-11-18):
+# Changes V228 (18.11.2026):
 # - RESERVE LATCH RETENTION: maintenance interlock or AC input >15W blocks voltage-bypass recovery. Charging voltage cannot prematurely clear vmin_early_stop;
 #   queued calibration also requires SOC >=restart+5 or resting vmin >=3.25V before release, preserving the reserve boost.
 # - MONOTONIC TOP TAPER: at SOC >=98% and vmax >=3.34V, ratchet the active top-charge ceiling downward using the previous published limit. Reconcile
@@ -2756,7 +2756,7 @@
 # - FRESH-INSTALL SETTINGS: seed all 30 zendure_conf_* helpers when initialization is incomplete or both output limits remain at fresh-install 0W minima.
 #   Includes the 14-day calibration default; numeric helper minima no longer bypass seeding simply because they are valid numbers.
 #
-# Changes V229 (2026-11-27):
+# Changes V229 (27.11.2026):
 # - COLD SELF-HEATING: allow bounded AC preheat from -15C to 15C with the internal heater active, including -15C to 0C heater wake-up. Apply 200W below 5C
 #   and 300W at 5-9C across charge caps, final writers and charge owners instead of aborting cold sessions into Output mode.
 # - PREHEAT/NOTICES: recognize heater-active or <2C sessions with >=25W grid input and 0W BMS as preheating. Do not count missing charge effects while warming;
@@ -2770,7 +2770,7 @@
 # - CLOUD/DISCOVERY: include soc_off_stop in routine PV-only cloud handling. Add a retained MQTT discovery patcher for missing number units (% for socSet/minSoc,
 #   W for inverseMaxPower/outputLimit/inputLimit), fixing HA 2027.5 deprecation warnings without republish loops.
 #
-# Changes V230 (2026-11-28):
+# Changes V230 (28.11.2026):
 # - COLD-BATTERY DISCHARGE CAP: below 0C remains 0W; 0-4.9C allows 150W battery output plus 90% fresh PV; 5-9.9C allows 250W plus 90% fresh PV;
 #   >=10C retains the normal 800W ceiling. PV-assisted cold caps use 5W steps, bounded by 800W and existing stricter protections.
 # - Apply the same cold limits in battery-temperature sensors, final MQTT writers and the fast guard, with matching cold-stop/150W/250W diagnostic labels.
@@ -2778,7 +2778,7 @@
 # - CALMER VOLTAGE RELEASE: the voltage_limited_100w latch now requires resting vmin >=3.22V for 300s instead of >=3.20V for 60s. Stage bypass/derating recovery
 #   through the 100W tier rather than jumping directly from 0W to the unrestricted ceiling.
 #
-# Changes V231 (2026-11-30):
+# Changes V231 (30.11.2026):
 # - Split the monolithic YAML package into 4 core files (base, dispatch, balance, safety) + 3 independent per-unit files (zendure_u1/u2/u3.yaml)
 #   with auto-discovery for 1-, 2-, and 3-unit SolarFlow 800 Pro setups.
 # - Hotfix 1 (Boot Race): Switched zendure_clear_pending_transfer and zendure_clear_balance_transaction to mode: queued and delayed
@@ -2786,10 +2786,10 @@
 # - Hotfix 2 (Dispatch Coalescing): Committed input_number.zendure_last_sent_1/2/3 before invoking per-unit output dispatchers in zendure_dispatch_output_pair
 #   and gated coalesce_latest on update_desired.
 #
-# Changes V232 (2026-12-01):
+# Changes V232 (01.12.2026):
 # - Fixing some start up issues
 #
-# Changes V233 (2026-12-01):
+# Changes V233 (01.12.2026):
 # - UNIFIED LOAD-VOLATILITY CONTROL (OPT-IN):
 #   * Added native 60s statistics sensor (sensor.solarflow_house_load_stddev_60s) on sensor.solarflow_house_load_measured to avoid inverter feedback loops.
 #   * Added input_boolean.zendure_conf_dynamic_grid_bias, input_number.zendure_conf_dynamic_bias_max_boost (default 35W),
@@ -2815,7 +2815,44 @@
 # - HEADER & CHANGELOG CLEANUP:
 #   * Stripped historical V204-V230 changelog comment blocks from the core YAML files and consolidated release notes into changelog.txt.
 #
-# Changes V234 (2026-12-11):
+# Changes V231 (30.11.2026):
+# - Split the monolithic YAML package into 4 core files (base, dispatch, balance, safety) + 3 independent per-unit files (zendure_u1/u2/u3.yaml)
+#   with auto-discovery for 1-, 2-, and 3-unit SolarFlow 800 Pro setups.
+# - Hotfix 1 (Boot Race): Switched zendure_clear_pending_transfer and zendure_clear_balance_transaction to mode: queued and delayed
+#   zendure_unit_availability_manager on HA start until runtime_writers_ready is ON so disabled units never abort bootstrap.
+# - Hotfix 2 (Dispatch Coalescing): Committed input_number.zendure_last_sent_1/2/3 before invoking per-unit output dispatchers in zendure_dispatch_output_pair
+#   and gated coalesce_latest on update_desired.
+#
+# Changes V232 (01.12.2026):
+# - Fixing some start up issues
+#
+# Changes V233 (01.12.2026):
+# - UNIFIED LOAD-VOLATILITY CONTROL (OPT-IN):
+#   * Added native 60s statistics sensor (sensor.solarflow_house_load_stddev_60s) on sensor.solarflow_house_load_measured to avoid inverter feedback loops.
+#   * Added input_boolean.zendure_conf_dynamic_grid_bias, input_number.zendure_conf_dynamic_bias_max_boost (default 35W),
+#     automation.zendure_dynamic_bias_manager (fast rise in 5W steps above 6W noise floor, 2-3 min step-down decay), and read-only sensor.zendure_effective_grid_bias.
+#   * Coupled mild deadband widening (up to +10W hysteresis, +8W min_change) with the lower deadband boundary locked >= 0W and full bypass for heavy
+#     export (<-30W) and safety zeros.
+# - READ-ONLY CONTROL QUALITY SENSOR:
+#   * Added sensor.zendure_control_quality and 10s rolling monitor classifying loop behavior as Stable, Oscillating, Sluggish, or Battery Limited.
+# - MQTT DISCOVERY UNIT PATCHER FIX:
+#   * Subscribed to both homeassistant/number/+/config and +/+/config, matched serial-prefixed properties via split('_')[-1], handled abbreviated
+#     dev_cla/unit_of_meas keys, and added chargeMaxLimit coverage.
+# - SOLAR-AWARE CALIBRATION DELAY:
+#   * Added opt-in input_boolean.zendure_conf_solar_calib_delay and input_number.zendure_conf_solar_calib_cutoff_hour (default 16:00) in
+#     zendure_natural_full_charge_tracker to defer AC calibration start when net remaining solar forecast covers 1.25x remaining battery kWh, while
+#     preserving all thermal, low-SoC, and vmax-gated chargeMaxLimit curves.
+# - BMS EARLY CUT-OFF DETECTION & CELL BALANCE MONITOR:
+#   * Added automation.zendure_calib_balance_monitor to snapshot start cell spread and report before/after mV delta on calibration completion.
+#   * Added automation.zendure_bms_early_cutoff_detector to recognize 3+ charging->standby/idle flaps within 30 min at 97-99% SoC and vmax>=3.45V
+#     as physically full and close calibration cleanly via the charge owner.
+# - IDLE-UNIT COHERENCE & 2.5s UPWARD SETTLING HOLD:
+#   * Treated settled idle 0W units as coherent on Firmware 2.0.6 and added a 2.5s upward settling hold in zendure_guard_layer to prevent double-counting
+#     in-flight ramp-ups while keeping export drops and >150W spikes instant.
+# - HEADER & CHANGELOG CLEANUP:
+#   * Stripped historical V204-V230 changelog comment blocks from the core YAML files and consolidated release notes into changelog.txt.
+#
+# Changes V234 (11.12.2026):
 # - FIRMWARE 2.1.0 COMPATIBILITY, DISPLAY SENSORS & MQTT HARDENING:
 #   * Added read-only display sensors (sensor.solarflow_1/2/3_output_power_display and sensor.solarflow_total_output_display) with live source
 #     attribution (measured, confirmed_limit_warm, confirmed_limit_waking, confirmed_limit_zero) to mask Firmware 2.1.0 outputHomePower telemetry
@@ -2853,6 +2890,163 @@
 # - RECORDER & BOOTSTRAP HYGIENE:
 #   * Excluded all new high-frequency internal timestamps, boost/surplus/booster helpers, and diagnostic entities from recorder and added boot
 #     resets in zendure_runtime_write_guards_bootstrap.
+#
+# Changes V235 (11.12.2026):
+# - FAILOVER PATCH 1 — UNCONFIRMED-ACK IN-FLIGHT SUPPRESSION:
+#   * Added ack_unconf_pre (>=5s unconfirmed outputLimit mismatch without matching post-dispatch output) in zendure_guard_layer so a frozen or
+#     unresponsive unit does not contribute phantom unrealized_up headroom that suppresses peer failover.
+# - FAILOVER PATCH 2 — ACK RECOVERY & NON-DELIVERY SETTLING FIXES:
+#   * Fixed nd_wait_settling in zendure_wire_publish_u1/u2/u3 to require post-dispatch outputLimit confirmation (nd_limit_ts >= nd_last_dispatch),
+#     preserved original output_pending_since_uX across repeated unconfirmed writes, allowed ack_recovery upward retries even after confirmed_ts ages
+#     beyond 30s, and added periodic self-healing rearm of timer.zendure_ack_retry_u1/u2/u3 in zendure_output_ack_recovery.
+# - FAILOVER PATCH 3 — STOP STACKING UNACKNOWLEDGED UNITS TO 800W:
+#   * Added per-unit ack_hold (>=5s unconfirmed outputLimit mismatch) in zendure_guard_layer to stop allocating upward load (Pass 1/2/3, cold-start,
+#     and +5W ack_stuck nudge) onto an unresponsive unit, bypass the small-booster hold-off so healthy peers take over immediately with full headroom,
+#     and prioritize responsive peers first on downward export trims.
+#
+# Changes V236 (12.12.2026):
+# - UNIFIED PV-DIRECT-FIRST & THERMAL-AWARE LOAD BALANCING (3-UNIT):
+#   * Option A (PV-Direct Passthrough First): Both zendure_guard_layer (fast loop) and zendure_slow_unit_balancer now share one 2-phase ideal target
+#     allocation — Phase 1 routes fresh PV directly to AC (0.90x PV, prioritizing Full Priority and curtailing/charge-capped units) to avoid ~15%
+#     battery round-trip losses and cross-cycling; Phase 2 splits remaining battery discharge by usable_Wh * cycle_factor * thermal_factor.
+#   * Continuous Thermal Health Offloading ("temperatures fine" guard): Added smooth hot-stress weighting (battery >=45/48/50C -> 0.75/0.45/0.25x,
+#     hub >=50/53/55C -> 0.75/0.45/0.25x) and hot_stress breakout (>=47C batt or >=52C hub) that breaks single-unit keep/consolidation, accelerates
+#     thermal lead rotation to 60s, and shifts load onto cool peers before hitting hard 50/55C derating.
+#   * Fast-Loop Directional Steering (zendure_core_dispatch.yaml):
+#     - Retains the 450W single-unit keep / 350W return-to-1 efficiency band (~20W tare savings) when temperatures are healthy and no resting unit
+#       has qualifying PV (>150W or >=30W while >=95%/charge-capped) or Full Priority.
+#     - Routes upward demand steps to deficit units first (below ideal share) and wakes resting peers above 450W (or immediately on >=10% SoC lag,
+#       hot stress, PV wake, Full Priority, or ack_hold) instead of stacking a solo unit to 800W.
+#     - Protects Full Priority, >100W PV, and >=8% fuller cool peers from Pass 0 fast 0W shutoff and trims surplus (over-discharged/hotter) units
+#       first on downward steps.
+#   * Slow Balancer & Firmware 2.1.0 Quiet-Telemetry Resilience (zendure_core_balance.yaml):
+#     - Fixed Full Priority Cross-Cycle to be direction-aware (shifts load onto a charging peer when full unit discharges while peer charges, and
+#       onto the full unit when full unit charges while peer discharges).
+#     - Replaced dead zendure_last_material_grid_change check with house_load_stddev_60s, added urgent-imbalance gate relaxation (6s disp_age &
+#       120W stddev for >=10% SoC lag, hot stress, PV mismatch, or Full Priority; 30s & 45W for routine trims), and accepted post-dispatch confirmed
+#       outputLimit (>=5s old) + calm grid when Firmware 2.1.0 outputHomePower is silent.
+#
+# Changes V237 (14.12.2026):
+# - PULSED-LOAD BRAKING & WARM BASELINE RETENTION (zendure_core_dispatch.yaml):
+#   * Parallel-First Braking on Large Drops (>200W): When 2+ inverters are active and demand drops by >200W (e.g. induction cooktop burner cycling
+#     off), zendure_guard_layer now cuts ALL active inverters proportionally in parallel FIRST (~160-240 W/s combined slew) instead of serializing
+#     a single-unit 0W cut onto one inverter.
+#   * Realistic 0W Ramp-Down Decay (85 W/s): Lowered sum_unrealized_down decay on disp==0 from 200 W/s to 85 W/s to match measured SF800 Pro hardware
+#     slew (~75-90 W/s), preventing HA from falsely blaming the peer unit mid-ramp and slamming both units to 0W.
+#   * Pulsing-Load Warm Baseline Floor (60W/unit) + 60s Post-Shutoff Re-Wake Cooldown: During high load volatility (house_load_stddev_60s >= 100W) with
+#     2+ active units and need_tot >= 120W, active units retain a 60W warm floor so baseline household load stays covered without 7-8s cold-wake
+#     lag on the next burner pulse (releasing automatically once load settles so 60s consolidation still saves tare). Resting units also enforce
+#     a 60s cooldown after a pos->0W shutoff before re-waking for small deficits (<=120W) to eliminate rapid 0W relay thrashing.
+#
+# Changes V238 (16.12.2026):
+# - GRIDOFFMODE STANDBY GUARD & DAILY TELEGRAM ALERT (zendure_core_safety.yaml, zendure_u1/u2/u3.yaml):
+#   * Root-cause fix for ~15-20W idle standby burn and inverted-polarity +1%/h upward SoC drift when Zendure gridOffMode defaults to Normal mode.
+#   * zendure_gridoffmode_boot_off automatically sets gridOffMode to OFF on HA startup, unit reboot/reconnect (with bounded force resend even if HA
+#     cached OFF), and whenever a unit is manually disabled — covering ALL installed units including disabled units (safe grid_off_mode=OFF
+#     whitelisted through disabled-unit config/wire gates). Live-load safety guard (offgrid_power <= 5W) ensures an actively loaded off-grid AC
+#     outlet is never switched off during a restart, and intentional manual ON toggles during normal operation are never fought.
+#   * zendure_gridoffmode_daily_notify runs daily at 18:00 across all online units (including disabled units) and sends a Telegram reminder via
+#     zendure_emergency_notify if any unit's gridOffMode is not OFF, explaining the ~15-20W standby drain and upward SoC drift.
+# - FASTER LFP-KNEE CALIBRATION TAPER (zendure_core_safety.yaml, zendure_u1/u2/u3.yaml):
+#   * Raised top-of-charge AC taper from 3.38/3.40/3.45V (3.34V ratchet) to 3.42V (400W) / 3.45V (200W) / 3.48V (100W) with a 3.38V ratchet floor
+#     (matching actual 16S LiFePO4 knee entry and preventing 4-hour 200-400W stalls on flat 3.35-3.39V drifted plateaus while preserving full
+#     120-170mV safety margin below 3.60-3.65V BMS OVP and strict cold/hot temperature cap precedence).
+# - 5-DAY COOLDOWN ON IDLE-DRIFT FORCE_CALIB (zendure_core_safety.yaml):
+#   * Added days_since >= 5 cooldown to the non-critical resting SoC-drift calibration trigger (soc >= 65% and vmin <= 3.16V) to prevent repeated
+#     back-to-back 2 kWh AC calibrations within 38 hours; critical vmin <= 3.00V protection remains immediate.
+# - PHANTOM NIGHT-CHARGING SENSOR FIX (zendure_u1/u2/u3.yaml):
+#   * sensor.solarflow_X_battery_charge_power_estimated now reports 0W whenever solar < 10W, grid_input < 10W, and bms <= 30W so inverted-polarity
+#     standby draw cannot pollute Energy Dashboard charge totals. Drifted reserve refills remain at +10% (no Season Manager changes).
+#
+# Changes V239 (16.12.2026):
+# - CALIBRATION HOLDING_FULL 99%/98% HYSTERESIS (zendure_core_safety.yaml, zendure_u1/u2/u3.yaml):
+#   * Fixed stalled top-charge calibrations caused by a full LFP pack's idle BMS ticking from 100% down to 99% at 0W charge while cells rest high.
+#   * Once 100% is reached during an active calibration (calibration_first_100_uX latched >= calibration_started_uX), holding_full, natural_full_hold,
+#     and calibration_cell_spread_stable now treat soc >= 98% with vmin >= 3.32V as valid full-hold instead of wiping the 30-min/10-min timers or
+#     triggering 4 spurious AC charge retries into a 'failed' state.
+#   * Anchored full_hold to calibration_first_100_uX, cleared emergency_missing_since on holding_full entry, and ensured zendure_last_full_charge_X
+#     is stamped on qualified calibration close (full_and_balance_qualified / balance_timeout_full_only).
+# - CELL BALANCE MONITOR REPORT GUARD (zendure_core_safety.yaml):
+#   * Restricted zendure_calib_balance_monitor before/after reports so manual_cancel and campaign_timeout no longer send false completion reports,
+#     and full_charge_done only reports when calib_mode is actually OFF.
+#
+# Changes V240 (20.12.2026):
+# - EARLY UPWARD-DRIFT CALIBRATION QUEUEING IN SAG CONFIRM (zendure_u1/u2/u3.yaml):
+#   * Closed the 14-day cooldown blindspot in zendure_sag_confirm_u1/u2/u3 where low-PV Zendure BMS upward SoC drift caused repeated +10% emergency
+#     reserve rescues at 3.08V without queueing a 100% calibration reset.
+#   * Added drift_calib_early_ok: once a 2-minute post-rest voltage sag (<3.15V) is confirmed, force_calib_uX now auto-queues for the next 12:00-20:00
+#     window whenever soc_confirm >= soc_stop + 15 with days_since_full >= 5, OR severe drift hits vmin <= 3.08V at soc_confirm >= soc_stop + 30 with
+#     days_since_full >= 2 (critical vmin <= 3.00V remains immediate).
+#   * Added days_since_full to the sag_or_drift_confirmed audit log and a Telegram notification via script.zendure_emergency_notify (zendure_soc_drift_uX)
+#     when upward SoC drift queues top-charge calibration.
+#
+# Changes V241 (29.12.2026):
+# - CONTINUOUS 10-MINUTE BALANCE QUALIFICATION & FLOATING-POINT FIX (zendure_u1/u2/u3.yaml, zendure_core_safety.yaml):
+#   * Repurposed existing binary_sensor.zendure_u1/u2/u3_calibration_cell_spread_stable (delay_on: 10 min, delay_off: 0 s) to enforce continuous
+#     balance stability both during Volladepflege calibration (preserving V239 98-99% / >=3.32V holding hysteresis) and during natural solar
+#     full-hold (>=100% / >=3.32V).
+#   * Applied | round(3) to (vmax - vmin) across binary sensors, zendure_natural_full_charge_tracker, and zendure_emergency_owner_u1/u2/u3 so
+#     IEEE-754 pairs like 3.39 - 3.34 (0.05000000000000027) cleanly pass the <=0.05V (50mV) cell-spread boundary.
+#   * Wired binary_sensor.zendure_uX_calibration_cell_spread_stable into both qualification paths (zendure_natural_full_charge_tracker ->
+#     last_balanced_uX and zendure_emergency_owner_uX -> balance_qualified) with state triggers so completion fires immediately at 600 uninterrupted
+#     seconds while brief 60mV excursions between 2-minute polls properly reset the 10-minute stability timer.
+# - CLOSURE-ONLY ORPHANED MAINTENANCE INTERLOCK RECOVERY (zendure_u1/u2/u3.yaml):
+#   * Guarded session metadata adoption in zendure_emergency_owner_u1/u2/u3 so an orphaned maintenance_interlock_uX (without an active emergency,
+#     calibration, or manual flag) never fabricates charge_purpose='top' or state='requested'.
+#   * Added closure-only orphan_close_recovery when Auto Mode is ON, ownership_ok is False, and an interlock/mode flag remains latched (with
+#     vguard and calib_discharge off): forces phase='closing', keeps can_charge=False, skips false last_full_charge / 48h retry-backoff /
+#     reserve bypass side effects, and releases the interlock only after strict AC closure confirms.
+#   * Preserved charge_purpose_uX across zendure_safety_kill_switch so a recently completed reserve_reached session keeps its 8-hour post-reserve
+#     dark-discharge protection across Auto Mode toggles.
+# - STRICT AC CLOSURE VERIFICATION FOR QUIET FIRMWARE (zendure_u1/u2/u3.yaml):
+#   * Tightened output_fresh_post, grid_fresh_post, and closed_candidate so missing output telemetry (default -1) and stale (>10d) grid/ACK
+#     timestamps are rejected (requires 0 <= actual <= 30W with valid <10d output_ts and fresh inputLimit=0 / acMode=Output mode ACKs).
+#   * Required post-closing ACKs (input_ts >= closing_since and mode_ts >= closing_since) on both immediate closure (with post-closing zero
+#     flows) and the 90-second quiet-firmware fallback (close_good_since starts only after post-closing ACKs are verified).
+#   * Added a bounded script.zendure_http_sync_uX refresh (30s cooldown, starting 10s into closing) when post-closing flows or ACKs have not
+#     arrived via delta-MQTT, preventing quiet-firmware closure stalls.
+# - UNIFIED TEMPERATURE FRESHNESS & FAIL-CLOSED THERMAL POLICY (zendure_core_dispatch.yaml, zendure_core_base.yaml, zendure_u1/u2/u3.yaml):
+#   * Aligned temperature timestamp freshness (<864000s / 10d) identically across zendure_core_dispatch.yaml, edge_safety_cap,
+#     charge_temperature_cap, and output_block_reason to eliminate dispatch-vs-wire ceiling mismatches.
+#   * Enforced strict fail-closed thermal ceilings requiring both valid battery and valid hub temperature (bv and hv) for positive discharge and
+#     charge limits so losing one sensor can never raise an active protective cap (e.g. 250W at 8C, 0W at -1C battery or 65C hub).
+#   * Updated output_block_reason diagnostics to report temperature_battery_missing_fail_closed and temperature_hub_missing_fail_closed, and
+#     extended zendure_bounded_http_sync (boot and 30-min quiet check) to refresh missing or aging (>=5d) battery and hub temperatures.
+#
+# Changes V242 (01.01.2027):
+# - WIRE-GOVERNOR CADENCE, QOS 0 & DIAGNOSTIC INSTRUMENTATION (zendure_u1/u2/u3.yaml):
+#   * Lowered minimum per-unit MQTT wire spacing (minimum_wire_gap) in script.zendure_wire_publish_u1/u2/u3 from 1.0s to 0.85s to speed up
+#     multi-step load-drop braking while staying safely above Zendure MQTT pacing limits.
+#   * Switched normal positive outputLimit writes (class_value == 'output', wire_payload > 0, output_safety_zero == false) to qos: 0 while
+#     keeping qos: 1 for 0W, safety_zero, and all config writes.
+#   * Parallelized mqtt.publish with last_any_publish_ts_uX, last_dispatch_ts_uX, and last_dispatched_X updates inside wire_publish_uX, added
+#     published_ts to zendure_outputlimit_publish events for pre/post-MQTT latency telemetry, and temporarily set stored_traces: 10 for profiling.
+# - BACKDATED DOWN-FLOOR DECAY & SAFETY-ZERO SCOPING (zendure_u1/u2/u3.yaml, zendure_core_safety.yaml):
+#   * Added floor_arm_ts backdating in zendure_wire_publish_u1/u2/u3 so consecutive reductions during an already-owned down-floor preserve
+#     elapsed physical ramp decay (200 W/s toward 0W, 75 W/s toward >0W) instead of resetting the decay timer to now().
+#   * Scoped safety_zero (sz) in zendure_physical_output_guard (zendure_core_safety.yaml) strictly to desired == 0 and hard_blk_u, and added
+#     the (writer_idle or d_ts <= 1 or now_ts - d_ts >= 3) guard on exp_due to prevent premature export reassertions while a write is in flight.
+#
+# Changes V243 (01.01.2027):
+# - PARALLEL MQTT-FIRST BRAKING & PRE-MUTATION INTENT GATE (zendure_u1/u2/u3.yaml):
+#   * Added post_intent_ok immediately before the final stop gate in script.zendure_wire_publish_u1/u2/u3 to re-verify dispatch generation,
+#     desired target match, and emergency wire lock right before mutation while preserving paired peer braking reductions.
+#   * Moved change-guarded down-floor arming into parallel: alongside mqtt.publish -> last_any_publish_ts_uX, while keeping last_dispatch_ts_uX
+#     and last_dispatched_X strictly after the parallel join (preserving down-floor-before-last_dispatched safety). Reduced pre-MQTT braking
+#     latency by ~78% (581 ms -> 130 ms median) and cut superseded braking commands from 6/35 to 0/27.
+#   * Stamped input_datetime.zendure_last_any_publish_ts_uX with now().timestamp() immediately after mqtt.publish returns, enforcing true
+#     >=850 ms post-publish wire spacing while keeping publish_ts-anchored ACK and floor-decay math unchanged.
+# - NORMAL 0W QOS 0 & POST-PUBLISH HELPER DEDUPLICATION (zendure_u1/u2/u3.yaml):
+#   * Extended qos: 0 to all normal output publishes including normal 0W braking (class_value == 'output' and not output_safety_zero_value),
+#     retaining qos: 1 for safety_zero: true and all config writes.
+#   * Parallelized and change-guarded 0W non-delivery resets, post-publish budget/diagnostic/deferred cleanup (invoking
+#     script.zendure_clear_deferred_uX only when deferred state is non-idle), and fast-ACK pending-state writes/clears (cutting post-publish
+#     wire -> outputlimit_publish turnaround by ~49%).
+#   * Reverted diagnostic stored_traces: 10 back to 1 on script.zendure_wire_publish_u1/u2/u3.
+# - SLOW UNIT BALANCER PRE-ACTUAL CLAMP (zendure_core_balance.yaml):
+#   * Clamped input_number.zendure_pending_balance_pre_actual_u1/u2/u3 writes in automation.zendure_slow_unit_balancer to 0..800 W
+#     ([[plan.act.get(u | string, 0) | float(0) | round(0) | int(0), 0] | max, 800] | min) so transient inverter reports above 800 W
+#     (e.g. 801 W) no longer raise an out-of-range service error and abort the balance cycle.
 #
 #
 # Beta:
